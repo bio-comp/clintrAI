@@ -12,12 +12,12 @@ def _load_sql() -> str:
     return MIGRATION_PATH.read_text(encoding="utf-8").lower()
 
 
-def test_postgis_site_geography_migration_exists():
+def test_postgis_site_geography_migration_exists() -> None:
     """PostGIS site geography migration should exist."""
     assert MIGRATION_PATH.exists()
 
 
-def test_site_table_adds_geometry_and_geography_columns_with_srid():
+def test_site_table_adds_geometry_and_geography_columns_with_srid() -> None:
     """Site schema should include geometry/geography point columns with SRID 4326."""
     sql = _load_sql()
 
@@ -27,7 +27,7 @@ def test_site_table_adds_geometry_and_geography_columns_with_srid():
     assert "st_setsrid(st_makepoint(longitude, latitude), 4326)" in sql
 
 
-def test_postgis_indexing_strategy_is_implemented():
+def test_postgis_indexing_strategy_is_implemented() -> None:
     """Migration should include spatial and regional indexes for distance/coverage workloads."""
     sql = _load_sql()
 
@@ -39,7 +39,7 @@ def test_postgis_indexing_strategy_is_implemented():
     assert "create index if not exists idx_site_trial_country" in sql
 
 
-def test_baseline_geospatial_query_surfaces_exist():
+def test_baseline_geospatial_query_surfaces_exist() -> None:
     """Radius, catchment, and region coverage query surfaces should be present."""
     sql = _load_sql()
 
@@ -50,7 +50,7 @@ def test_baseline_geospatial_query_surfaces_exist():
     assert "create or replace view region_site_coverage" in sql
 
 
-def test_geospatial_outputs_are_joined_to_canonical_trial_site_entities():
+def test_geospatial_outputs_are_joined_to_canonical_trial_site_entities() -> None:
     """Geospatial outputs should be linked to canonical trial and site entities."""
     sql = _load_sql()
 

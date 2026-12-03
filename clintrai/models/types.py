@@ -8,7 +8,7 @@ from enum import Enum
 
 class DeduplicationStrategy(str, Enum):
     """Strategy for handling duplicate records between CSV and JSON sources."""
-    
+
     JSON_PRIORITY = "json_priority"
     CSV_PRIORITY = "csv_priority"
     MERGE_ALL = "merge_all"
@@ -16,7 +16,7 @@ class DeduplicationStrategy(str, Enum):
 
 class DataSource(str, Enum):
     """Source of clinical trial data."""
-    
+
     CSV_ONLY = "csv_only"
     JSON_ONLY = "json_only"
     JSON_PRIORITY = "json_priority"
@@ -27,7 +27,7 @@ class DataSource(str, Enum):
 
 class DocumentSource(str, Enum):
     """Source of document reference."""
-    
+
     CSV = "csv"
     JSON = "json"
     PDF = "pdf"
@@ -36,7 +36,7 @@ class DocumentSource(str, Enum):
 
 class DocumentType(str, Enum):
     """Type of clinical trial document."""
-    
+
     PROTOCOL = "protocol"
     SAP = "sap"  # Statistical Analysis Plan
     ICF = "icf"  # Informed Consent Form
@@ -48,7 +48,7 @@ class DocumentType(str, Enum):
 
 class ProcessingStatus(str, Enum):
     """Status of data processing."""
-    
+
     PENDING = "pending"
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"
@@ -58,7 +58,7 @@ class ProcessingStatus(str, Enum):
 
 class FileFormat(str, Enum):
     """Supported file formats."""
-    
+
     JSON = "json"
     CSV = "csv"
     PARQUET = "parquet"
@@ -69,40 +69,40 @@ class FileFormat(str, Enum):
 
 class CSVFieldName(str, Enum):
     """CSV column names as they appear in the actual CSV file."""
-    
+
     # Core identification
     NCT_NUMBER = "NCT Number"
-    STUDY_TITLE = "Study Title" 
+    STUDY_TITLE = "Study Title"
     STUDY_URL = "Study URL"
     ACRONYM = "Acronym"
-    
+
     # Status and classification
     STUDY_STATUS = "Study Status"
     STUDY_RESULTS = "Study Results"
     STUDY_TYPE = "Study Type"
     STUDY_DESIGN = "Study Design"
-    
+
     # Summary and conditions
     BRIEF_SUMMARY = "Brief Summary"
     CONDITIONS = "Conditions"
     INTERVENTIONS = "Interventions"
-    
+
     # Outcome measures
     PRIMARY_OUTCOME_MEASURES = "Primary Outcome Measures"
     SECONDARY_OUTCOME_MEASURES = "Secondary Outcome Measures"
     OTHER_OUTCOME_MEASURES = "Other Outcome Measures"
-    
+
     # Sponsorship
     SPONSOR = "Sponsor"
     COLLABORATORS = "Collaborators"
     FUNDER_TYPE = "Funder Type"
-    
+
     # Demographics
     SEX = "Sex"
     AGE = "Age"
     PHASES = "Phases"
     ENROLLMENT = "Enrollment"
-    
+
     # Dates
     START_DATE = "Start Date"
     PRIMARY_COMPLETION_DATE = "Primary Completion Date"
@@ -110,7 +110,7 @@ class CSVFieldName(str, Enum):
     FIRST_POSTED = "First Posted"
     RESULTS_FIRST_POSTED = "Results First Posted"
     LAST_UPDATE_POSTED = "Last Update Posted"
-    
+
     # Location and documents
     LOCATIONS = "Locations"
     STUDY_DOCUMENTS = "Study Documents"
@@ -119,45 +119,45 @@ class CSVFieldName(str, Enum):
 
 class JSONSourceField(str, Enum):
     """Field names for flattened JSON data columns."""
-    
+
     # Core identification
     JSON_NCT_ID = "json_nct_id"
     JSON_OFFICIAL_TITLE = "json_official_title"
     JSON_BRIEF_TITLE = "json_brief_title"
     JSON_ACRONYM = "json_acronym"
     JSON_ORG_STUDY_ID = "json_org_study_id"
-    
+
     # Status and classification
     JSON_OVERALL_STATUS = "json_overall_status"
     JSON_STUDY_TYPE = "json_study_type"
     JSON_PHASES = "json_phases"
     JSON_HAS_RESULTS = "json_has_results"
-    
+
     # Summary and conditions
     JSON_BRIEF_SUMMARY = "json_brief_summary"
     JSON_DETAILED_DESCRIPTION = "json_detailed_description"
     JSON_CONDITIONS = "json_conditions"
     JSON_INTERVENTIONS = "json_interventions"
     JSON_CONDITION_MESHES = "json_condition_meshes"
-    
+
     # Demographics
     JSON_SEX = "json_sex"
     JSON_MINIMUM_AGE = "json_minimum_age"
     JSON_MAXIMUM_AGE = "json_maximum_age"
     JSON_HEALTHY_VOLUNTEERS = "json_healthy_volunteers"
     JSON_ENROLLMENT = "json_enrollment"
-    
+
     # Dates
     JSON_START_DATE = "json_start_date"
     JSON_COMPLETION_DATE = "json_completion_date"
-    
+
     # Documents
     JSON_DOCUMENT_FILES = "json_document_files"
 
 
 class JSONFieldPath(str, Enum):
     """JSON field paths for clinical trial data."""
-    
+
     # Top level sections
     PROTOCOL_SECTION = "protocolSection"
     RESULTS_SECTION = "resultsSection"
@@ -165,7 +165,7 @@ class JSONFieldPath(str, Enum):
     DOCUMENT_SECTION = "documentSection"
     DERIVED_SECTION = "derivedSection"
     HAS_RESULTS = "hasResults"
-    
+
     # Protocol section modules
     IDENTIFICATION_MODULE = "identificationModule"
     STATUS_MODULE = "statusModule"
@@ -174,7 +174,7 @@ class JSONFieldPath(str, Enum):
     DESIGN_MODULE = "designModule"
     ARMS_INTERVENTIONS_MODULE = "armsInterventionsModule"
     ELIGIBILITY_MODULE = "eligibilityModule"
-    
+
     # Field names within modules
     OFFICIAL_TITLE = "officialTitle"
     BRIEF_TITLE = "briefTitle"
@@ -198,12 +198,12 @@ class JSONFieldPath(str, Enum):
     HEALTHY_VOLUNTEERS = "healthyVolunteers"
     ENROLLMENT_INFO = "enrollmentInfo"
     COUNT = "count"
-    
+
     # Derived section
     CONDITION_BROWSE_MODULE = "conditionBrowseModule"
     MESHES = "meshes"
     TERM = "term"
-    
+
     # Document section
     LARGE_DOCUMENT_MODULE = "largeDocumentModule"
     LARGE_DOCS = "largeDocs"
@@ -212,7 +212,7 @@ class JSONFieldPath(str, Enum):
 
 class HarmonizedFieldName(str, Enum):
     """Field names for harmonized output data."""
-    
+
     # Core identification
     NCT_ID = "nct_id"
     TITLE = "title"
@@ -220,56 +220,56 @@ class HarmonizedFieldName(str, Enum):
     BRIEF_TITLE = "brief_title"
     STUDY_URL = "study_url"
     ACRONYM = "acronym"
-    
+
     # Status and classification
     OVERALL_STATUS = "overall_status"
     STUDY_TYPE = "study_type"
     STUDY_PHASE = "study_phase"
     HAS_RESULTS = "has_results"
-    
+
     # Summary and descriptions
     BRIEF_SUMMARY = "brief_summary"
     DETAILED_DESCRIPTION = "detailed_description"
-    
+
     # Conditions and interventions
     CONDITIONS = "conditions"
     INTERVENTIONS = "interventions"
     CONDITION_MESHES = "condition_meshes"
-    
+
     # Eligibility
     SEX = "sex"
     MINIMUM_AGE = "minimum_age"
     MAXIMUM_AGE = "maximum_age"
     HEALTHY_VOLUNTEERS = "healthy_volunteers"
     ENROLLMENT = "enrollment"
-    
+
     # Dates
     START_DATE = "start_date"
     PRIMARY_COMPLETION_DATE = "primary_completion_date"
     COMPLETION_DATE = "completion_date"
     FIRST_POSTED = "first_posted"
     LAST_UPDATE_POSTED = "last_update_posted"
-    
+
     # Sponsorship
     LEAD_SPONSOR = "lead_sponsor"
     COLLABORATORS = "collaborators"
-    
+
     # Documents and locations
     DOCUMENT_URLS = "document_urls"
     DOCUMENT_FILES = "document_files"
     LOCATIONS = "locations"
-    
-    # Outcome measures  
+
+    # Outcome measures
     PRIMARY_OUTCOME_MEASURES = "primary_outcome_measures"
     SECONDARY_OUTCOME_MEASURES = "secondary_outcome_measures"
     OTHER_OUTCOME_MEASURES = "other_outcome_measures"
-    
+
     # Additional study information
     FUNDER_TYPE = "funder_type"
     STUDY_DESIGN = "study_design"
     OTHER_IDS = "other_ids"
     RESULTS_FIRST_POSTED = "results_first_posted"
-    
+
     # Metadata
     DATA_SOURCE = "data_source"
     SHARD_HASH = "shard_hash"
@@ -278,44 +278,44 @@ class HarmonizedFieldName(str, Enum):
 
 class HarmonizedFieldAlias(str, Enum):
     """CamelCase aliases for HarmonizedClinicalTrial input fields."""
-    
+
     # Core identification (required fields)
     NCT_ID = "nctId"
     DATA_SOURCE = "dataSource"
-    
+
     # Basic information
     OFFICIAL_TITLE = "officialTitle"
     BRIEF_TITLE = "briefTitle"
-    
+
     # Status and classification
     OVERALL_STATUS = "overallStatus"
     STUDY_TYPE = "studyType"
     STUDY_PHASE = "studyPhase"
     HAS_RESULTS = "hasResults"
-    
+
     # Summary and descriptions
     BRIEF_SUMMARY = "briefSummary"
     DETAILED_DESCRIPTION = "detailedDescription"
-    
+
     # Eligibility
     MINIMUM_AGE = "minimumAge"
     MAXIMUM_AGE = "maximumAge"
     HEALTHY_VOLUNTEERS = "healthyVolunteers"
-    
+
     # Dates
     START_DATE = "startDate"
     PRIMARY_COMPLETION_DATE = "primaryCompletionDate"
     COMPLETION_DATE = "completionDate"
     FIRST_POSTED = "firstPosted"
     LAST_UPDATE_POSTED = "lastUpdatePosted"
-    
+
     # Sponsorship
     LEAD_SPONSOR = "leadSponsor"
-    
+
     # Documents and locations
     DOCUMENT_URLS = "documentUrls"
     DOCUMENT_FILES = "documentFiles"
-    
+
     # Metadata
     SHARD_HASH = "shardHash"
     PROCESSING_TIMESTAMP = "processingTimestamp"
@@ -323,7 +323,7 @@ class HarmonizedFieldAlias(str, Enum):
 
 class StudyStatus(str, Enum):
     """Clinical trial study status values."""
-    
+
     COMPLETED = "COMPLETED"
     RECRUITING = "RECRUITING"
     NOT_YET_RECRUITING = "NOT_YET_RECRUITING"
@@ -343,7 +343,7 @@ class StudyStatus(str, Enum):
 
 class StudyType(str, Enum):
     """Clinical trial study type values."""
-    
+
     INTERVENTIONAL = "INTERVENTIONAL"
     OBSERVATIONAL = "OBSERVATIONAL"
     EXPANDED_ACCESS = "EXPANDED_ACCESS"
@@ -351,7 +351,7 @@ class StudyType(str, Enum):
 
 class StudyPhase(str, Enum):
     """Clinical trial phase values."""
-    
+
     EARLY_PHASE_1 = "EARLY_PHASE_1"
     PHASE_1 = "PHASE_1"
     PHASE_1_PHASE_2 = "PHASE_1_PHASE_2"
@@ -365,7 +365,7 @@ class StudyPhase(str, Enum):
 
 class Sex(str, Enum):
     """Sex eligibility values."""
-    
+
     ALL = "ALL"
     FEMALE = "FEMALE"
     MALE = "MALE"
@@ -373,7 +373,7 @@ class Sex(str, Enum):
 
 class StudyResults(str, Enum):
     """Study results availability values."""
-    
+
     YES = "YES"
     NO = "NO"
     UNKNOWN = "UNKNOWN"

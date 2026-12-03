@@ -14,7 +14,7 @@ from pydantic.alias_generators import to_camel
 
 class WebLink(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     label: str
     url: str
@@ -22,7 +22,7 @@ class WebLink(BaseModel):
 
 class SearchPart(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     isEnum: bool
     isSynonyms: bool
@@ -33,7 +33,7 @@ class SearchPart(BaseModel):
 
 class EnumItem(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     exceptions: dict[str, Any] | None = None
     legacyValue: str
@@ -42,7 +42,7 @@ class EnumItem(BaseModel):
 
 class StudySize(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     id: str
     sizeBytes: int
@@ -50,7 +50,7 @@ class StudySize(BaseModel):
 
 class DistItem(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     sizeRange: str
     studiesCount: int
@@ -58,7 +58,7 @@ class DistItem(BaseModel):
 
 class ListSize(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     size: int
     studiesCount: int
@@ -66,24 +66,24 @@ class ListSize(BaseModel):
 
 class ValueCount(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     studiesCount: int
     value: str
 
 
 class FieldStatsType(Enum):
-    ENUM = 'ENUM'
-    STRING = 'STRING'
-    DATE = 'DATE'
-    INTEGER = 'INTEGER'
-    NUMBER = 'NUMBER'
-    BOOLEAN = 'BOOLEAN'
+    ENUM = "ENUM"
+    STRING = "STRING"
+    DATE = "DATE"
+    INTEGER = "INTEGER"
+    NUMBER = "NUMBER"
+    BOOLEAN = "BOOLEAN"
 
 
 class LongestString(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     length: int
     nctId: str
@@ -92,7 +92,7 @@ class LongestString(BaseModel):
 
 class DateStats(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     field: str
     formats: list[str]
@@ -105,7 +105,7 @@ class DateStats(BaseModel):
 
 class IntegerStats(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     avg: float | None = None
     field: str
@@ -118,7 +118,7 @@ class IntegerStats(BaseModel):
 
 class NumberStats(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     avg: float | None = None
     field: str
@@ -131,7 +131,7 @@ class NumberStats(BaseModel):
 
 class BooleanStats(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     falseCount: int
     field: str
@@ -143,7 +143,7 @@ class BooleanStats(BaseModel):
 
 class Version(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     apiVersion: str
     dataTimestamp: str | None = None
@@ -289,336 +289,336 @@ class Measurement(BaseModel):
 
 
 class Status(Enum):
-    ACTIVE_NOT_RECRUITING = 'ACTIVE_NOT_RECRUITING'
-    COMPLETED = 'COMPLETED'
-    ENROLLING_BY_INVITATION = 'ENROLLING_BY_INVITATION'
-    NOT_YET_RECRUITING = 'NOT_YET_RECRUITING'
-    RECRUITING = 'RECRUITING'
-    SUSPENDED = 'SUSPENDED'
-    TERMINATED = 'TERMINATED'
-    WITHDRAWN = 'WITHDRAWN'
-    AVAILABLE = 'AVAILABLE'
-    NO_LONGER_AVAILABLE = 'NO_LONGER_AVAILABLE'
-    TEMPORARILY_NOT_AVAILABLE = 'TEMPORARILY_NOT_AVAILABLE'
-    APPROVED_FOR_MARKETING = 'APPROVED_FOR_MARKETING'
-    WITHHELD = 'WITHHELD'
-    UNKNOWN = 'UNKNOWN'
+    ACTIVE_NOT_RECRUITING = "ACTIVE_NOT_RECRUITING"
+    COMPLETED = "COMPLETED"
+    ENROLLING_BY_INVITATION = "ENROLLING_BY_INVITATION"
+    NOT_YET_RECRUITING = "NOT_YET_RECRUITING"
+    RECRUITING = "RECRUITING"
+    SUSPENDED = "SUSPENDED"
+    TERMINATED = "TERMINATED"
+    WITHDRAWN = "WITHDRAWN"
+    AVAILABLE = "AVAILABLE"
+    NO_LONGER_AVAILABLE = "NO_LONGER_AVAILABLE"
+    TEMPORARILY_NOT_AVAILABLE = "TEMPORARILY_NOT_AVAILABLE"
+    APPROVED_FOR_MARKETING = "APPROVED_FOR_MARKETING"
+    WITHHELD = "WITHHELD"
+    UNKNOWN = "UNKNOWN"
 
 
 class StudyType(Enum):
-    EXPANDED_ACCESS = 'EXPANDED_ACCESS'
-    INTERVENTIONAL = 'INTERVENTIONAL'
-    OBSERVATIONAL = 'OBSERVATIONAL'
+    EXPANDED_ACCESS = "EXPANDED_ACCESS"
+    INTERVENTIONAL = "INTERVENTIONAL"
+    OBSERVATIONAL = "OBSERVATIONAL"
 
 
 class Phase(Enum):
-    NA = 'NA'
-    EARLY_PHASE1 = 'EARLY_PHASE1'
-    PHASE1 = 'PHASE1'
-    PHASE2 = 'PHASE2'
-    PHASE3 = 'PHASE3'
-    PHASE4 = 'PHASE4'
+    NA = "NA"
+    EARLY_PHASE1 = "EARLY_PHASE1"
+    PHASE1 = "PHASE1"
+    PHASE2 = "PHASE2"
+    PHASE3 = "PHASE3"
+    PHASE4 = "PHASE4"
 
 
 class Sex(Enum):
-    FEMALE = 'FEMALE'
-    MALE = 'MALE'
-    ALL = 'ALL'
+    FEMALE = "FEMALE"
+    MALE = "MALE"
+    ALL = "ALL"
 
 
 class StandardAge(Enum):
-    CHILD = 'CHILD'
-    ADULT = 'ADULT'
-    OLDER_ADULT = 'OLDER_ADULT'
+    CHILD = "CHILD"
+    ADULT = "ADULT"
+    OLDER_ADULT = "OLDER_ADULT"
 
 
 class SamplingMethod(Enum):
-    PROBABILITY_SAMPLE = 'PROBABILITY_SAMPLE'
-    NON_PROBABILITY_SAMPLE = 'NON_PROBABILITY_SAMPLE'
+    PROBABILITY_SAMPLE = "PROBABILITY_SAMPLE"
+    NON_PROBABILITY_SAMPLE = "NON_PROBABILITY_SAMPLE"
 
 
 class IpdSharing(Enum):
-    YES = 'YES'
-    NO = 'NO'
-    UNDECIDED = 'UNDECIDED'
+    YES = "YES"
+    NO = "NO"
+    UNDECIDED = "UNDECIDED"
 
 
 class IpdSharingInfoType(Enum):
-    STUDY_PROTOCOL = 'STUDY_PROTOCOL'
-    SAP = 'SAP'
-    ICF = 'ICF'
-    CSR = 'CSR'
-    ANALYTIC_CODE = 'ANALYTIC_CODE'
+    STUDY_PROTOCOL = "STUDY_PROTOCOL"
+    SAP = "SAP"
+    ICF = "ICF"
+    CSR = "CSR"
+    ANALYTIC_CODE = "ANALYTIC_CODE"
 
 
 class OrgStudyIdType(Enum):
-    NIH = 'NIH'
-    FDA = 'FDA'
-    VA = 'VA'
-    CDC = 'CDC'
-    AHRQ = 'AHRQ'
-    SAMHSA = 'SAMHSA'
+    NIH = "NIH"
+    FDA = "FDA"
+    VA = "VA"
+    CDC = "CDC"
+    AHRQ = "AHRQ"
+    SAMHSA = "SAMHSA"
 
 
 class SecondaryIdType(Enum):
-    NIH = 'NIH'
-    FDA = 'FDA'
-    VA = 'VA'
-    CDC = 'CDC'
-    AHRQ = 'AHRQ'
-    SAMHSA = 'SAMHSA'
-    OTHER_GRANT = 'OTHER_GRANT'
-    EUDRACT_NUMBER = 'EUDRACT_NUMBER'
-    CTIS = 'CTIS'
-    REGISTRY = 'REGISTRY'
-    OTHER = 'OTHER'
+    NIH = "NIH"
+    FDA = "FDA"
+    VA = "VA"
+    CDC = "CDC"
+    AHRQ = "AHRQ"
+    SAMHSA = "SAMHSA"
+    OTHER_GRANT = "OTHER_GRANT"
+    EUDRACT_NUMBER = "EUDRACT_NUMBER"
+    CTIS = "CTIS"
+    REGISTRY = "REGISTRY"
+    OTHER = "OTHER"
 
 
 class AgencyClass(Enum):
-    NIH = 'NIH'
-    FED = 'FED'
-    OTHER_GOV = 'OTHER_GOV'
-    INDIV = 'INDIV'
-    INDUSTRY = 'INDUSTRY'
-    NETWORK = 'NETWORK'
-    AMBIG = 'AMBIG'
-    OTHER = 'OTHER'
-    UNKNOWN = 'UNKNOWN'
+    NIH = "NIH"
+    FED = "FED"
+    OTHER_GOV = "OTHER_GOV"
+    INDIV = "INDIV"
+    INDUSTRY = "INDUSTRY"
+    NETWORK = "NETWORK"
+    AMBIG = "AMBIG"
+    OTHER = "OTHER"
+    UNKNOWN = "UNKNOWN"
 
 
 class ExpandedAccessStatus(Enum):
-    AVAILABLE = 'AVAILABLE'
-    NO_LONGER_AVAILABLE = 'NO_LONGER_AVAILABLE'
-    TEMPORARILY_NOT_AVAILABLE = 'TEMPORARILY_NOT_AVAILABLE'
-    APPROVED_FOR_MARKETING = 'APPROVED_FOR_MARKETING'
+    AVAILABLE = "AVAILABLE"
+    NO_LONGER_AVAILABLE = "NO_LONGER_AVAILABLE"
+    TEMPORARILY_NOT_AVAILABLE = "TEMPORARILY_NOT_AVAILABLE"
+    APPROVED_FOR_MARKETING = "APPROVED_FOR_MARKETING"
 
 
 class DateType(Enum):
-    ACTUAL = 'ACTUAL'
-    ESTIMATED = 'ESTIMATED'
+    ACTUAL = "ACTUAL"
+    ESTIMATED = "ESTIMATED"
 
 
 class ResponsiblePartyType(Enum):
-    SPONSOR = 'SPONSOR'
-    PRINCIPAL_INVESTIGATOR = 'PRINCIPAL_INVESTIGATOR'
-    SPONSOR_INVESTIGATOR = 'SPONSOR_INVESTIGATOR'
+    SPONSOR = "SPONSOR"
+    PRINCIPAL_INVESTIGATOR = "PRINCIPAL_INVESTIGATOR"
+    SPONSOR_INVESTIGATOR = "SPONSOR_INVESTIGATOR"
 
 
 class DesignAllocation(Enum):
-    RANDOMIZED = 'RANDOMIZED'
-    NON_RANDOMIZED = 'NON_RANDOMIZED'
-    NA = 'NA'
+    RANDOMIZED = "RANDOMIZED"
+    NON_RANDOMIZED = "NON_RANDOMIZED"
+    NA = "NA"
 
 
 class InterventionalAssignment(Enum):
-    SINGLE_GROUP = 'SINGLE_GROUP'
-    PARALLEL = 'PARALLEL'
-    CROSSOVER = 'CROSSOVER'
-    FACTORIAL = 'FACTORIAL'
-    SEQUENTIAL = 'SEQUENTIAL'
+    SINGLE_GROUP = "SINGLE_GROUP"
+    PARALLEL = "PARALLEL"
+    CROSSOVER = "CROSSOVER"
+    FACTORIAL = "FACTORIAL"
+    SEQUENTIAL = "SEQUENTIAL"
 
 
 class PrimaryPurpose(Enum):
-    TREATMENT = 'TREATMENT'
-    PREVENTION = 'PREVENTION'
-    DIAGNOSTIC = 'DIAGNOSTIC'
-    ECT = 'ECT'
-    SUPPORTIVE_CARE = 'SUPPORTIVE_CARE'
-    SCREENING = 'SCREENING'
-    HEALTH_SERVICES_RESEARCH = 'HEALTH_SERVICES_RESEARCH'
-    BASIC_SCIENCE = 'BASIC_SCIENCE'
-    DEVICE_FEASIBILITY = 'DEVICE_FEASIBILITY'
-    OTHER = 'OTHER'
+    TREATMENT = "TREATMENT"
+    PREVENTION = "PREVENTION"
+    DIAGNOSTIC = "DIAGNOSTIC"
+    ECT = "ECT"
+    SUPPORTIVE_CARE = "SUPPORTIVE_CARE"
+    SCREENING = "SCREENING"
+    HEALTH_SERVICES_RESEARCH = "HEALTH_SERVICES_RESEARCH"
+    BASIC_SCIENCE = "BASIC_SCIENCE"
+    DEVICE_FEASIBILITY = "DEVICE_FEASIBILITY"
+    OTHER = "OTHER"
 
 
 class ObservationalModel(Enum):
-    COHORT = 'COHORT'
-    CASE_CONTROL = 'CASE_CONTROL'
-    CASE_ONLY = 'CASE_ONLY'
-    CASE_CROSSOVER = 'CASE_CROSSOVER'
-    ECOLOGIC_OR_COMMUNITY = 'ECOLOGIC_OR_COMMUNITY'
-    FAMILY_BASED = 'FAMILY_BASED'
-    DEFINED_POPULATION = 'DEFINED_POPULATION'
-    NATURAL_HISTORY = 'NATURAL_HISTORY'
-    OTHER = 'OTHER'
+    COHORT = "COHORT"
+    CASE_CONTROL = "CASE_CONTROL"
+    CASE_ONLY = "CASE_ONLY"
+    CASE_CROSSOVER = "CASE_CROSSOVER"
+    ECOLOGIC_OR_COMMUNITY = "ECOLOGIC_OR_COMMUNITY"
+    FAMILY_BASED = "FAMILY_BASED"
+    DEFINED_POPULATION = "DEFINED_POPULATION"
+    NATURAL_HISTORY = "NATURAL_HISTORY"
+    OTHER = "OTHER"
 
 
 class DesignTimePerspective(Enum):
-    RETROSPECTIVE = 'RETROSPECTIVE'
-    PROSPECTIVE = 'PROSPECTIVE'
-    CROSS_SECTIONAL = 'CROSS_SECTIONAL'
-    OTHER = 'OTHER'
+    RETROSPECTIVE = "RETROSPECTIVE"
+    PROSPECTIVE = "PROSPECTIVE"
+    CROSS_SECTIONAL = "CROSS_SECTIONAL"
+    OTHER = "OTHER"
 
 
 class BioSpecRetention(Enum):
-    NONE_RETAINED = 'NONE_RETAINED'
-    SAMPLES_WITH_DNA = 'SAMPLES_WITH_DNA'
-    SAMPLES_WITHOUT_DNA = 'SAMPLES_WITHOUT_DNA'
+    NONE_RETAINED = "NONE_RETAINED"
+    SAMPLES_WITH_DNA = "SAMPLES_WITH_DNA"
+    SAMPLES_WITHOUT_DNA = "SAMPLES_WITHOUT_DNA"
 
 
 class EnrollmentType(Enum):
-    ACTUAL = 'ACTUAL'
-    ESTIMATED = 'ESTIMATED'
+    ACTUAL = "ACTUAL"
+    ESTIMATED = "ESTIMATED"
 
 
 class ArmGroupType(Enum):
-    EXPERIMENTAL = 'EXPERIMENTAL'
-    ACTIVE_COMPARATOR = 'ACTIVE_COMPARATOR'
-    PLACEBO_COMPARATOR = 'PLACEBO_COMPARATOR'
-    SHAM_COMPARATOR = 'SHAM_COMPARATOR'
-    NO_INTERVENTION = 'NO_INTERVENTION'
-    OTHER = 'OTHER'
+    EXPERIMENTAL = "EXPERIMENTAL"
+    ACTIVE_COMPARATOR = "ACTIVE_COMPARATOR"
+    PLACEBO_COMPARATOR = "PLACEBO_COMPARATOR"
+    SHAM_COMPARATOR = "SHAM_COMPARATOR"
+    NO_INTERVENTION = "NO_INTERVENTION"
+    OTHER = "OTHER"
 
 
 class InterventionType(Enum):
-    BEHAVIORAL = 'BEHAVIORAL'
-    BIOLOGICAL = 'BIOLOGICAL'
-    COMBINATION_PRODUCT = 'COMBINATION_PRODUCT'
-    DEVICE = 'DEVICE'
-    DIAGNOSTIC_TEST = 'DIAGNOSTIC_TEST'
-    DIETARY_SUPPLEMENT = 'DIETARY_SUPPLEMENT'
-    DRUG = 'DRUG'
-    GENETIC = 'GENETIC'
-    PROCEDURE = 'PROCEDURE'
-    RADIATION = 'RADIATION'
-    OTHER = 'OTHER'
+    BEHAVIORAL = "BEHAVIORAL"
+    BIOLOGICAL = "BIOLOGICAL"
+    COMBINATION_PRODUCT = "COMBINATION_PRODUCT"
+    DEVICE = "DEVICE"
+    DIAGNOSTIC_TEST = "DIAGNOSTIC_TEST"
+    DIETARY_SUPPLEMENT = "DIETARY_SUPPLEMENT"
+    DRUG = "DRUG"
+    GENETIC = "GENETIC"
+    PROCEDURE = "PROCEDURE"
+    RADIATION = "RADIATION"
+    OTHER = "OTHER"
 
 
 class ContactRole(Enum):
-    STUDY_CHAIR = 'STUDY_CHAIR'
-    STUDY_DIRECTOR = 'STUDY_DIRECTOR'
-    PRINCIPAL_INVESTIGATOR = 'PRINCIPAL_INVESTIGATOR'
-    SUB_INVESTIGATOR = 'SUB_INVESTIGATOR'
-    CONTACT = 'CONTACT'
+    STUDY_CHAIR = "STUDY_CHAIR"
+    STUDY_DIRECTOR = "STUDY_DIRECTOR"
+    PRINCIPAL_INVESTIGATOR = "PRINCIPAL_INVESTIGATOR"
+    SUB_INVESTIGATOR = "SUB_INVESTIGATOR"
+    CONTACT = "CONTACT"
 
 
 class OfficialRole(Enum):
-    STUDY_CHAIR = 'STUDY_CHAIR'
-    STUDY_DIRECTOR = 'STUDY_DIRECTOR'
-    PRINCIPAL_INVESTIGATOR = 'PRINCIPAL_INVESTIGATOR'
-    SUB_INVESTIGATOR = 'SUB_INVESTIGATOR'
+    STUDY_CHAIR = "STUDY_CHAIR"
+    STUDY_DIRECTOR = "STUDY_DIRECTOR"
+    PRINCIPAL_INVESTIGATOR = "PRINCIPAL_INVESTIGATOR"
+    SUB_INVESTIGATOR = "SUB_INVESTIGATOR"
 
 
 class RecruitmentStatus(Enum):
-    ACTIVE_NOT_RECRUITING = 'ACTIVE_NOT_RECRUITING'
-    COMPLETED = 'COMPLETED'
-    ENROLLING_BY_INVITATION = 'ENROLLING_BY_INVITATION'
-    NOT_YET_RECRUITING = 'NOT_YET_RECRUITING'
-    RECRUITING = 'RECRUITING'
-    SUSPENDED = 'SUSPENDED'
-    TERMINATED = 'TERMINATED'
-    WITHDRAWN = 'WITHDRAWN'
-    AVAILABLE = 'AVAILABLE'
+    ACTIVE_NOT_RECRUITING = "ACTIVE_NOT_RECRUITING"
+    COMPLETED = "COMPLETED"
+    ENROLLING_BY_INVITATION = "ENROLLING_BY_INVITATION"
+    NOT_YET_RECRUITING = "NOT_YET_RECRUITING"
+    RECRUITING = "RECRUITING"
+    SUSPENDED = "SUSPENDED"
+    TERMINATED = "TERMINATED"
+    WITHDRAWN = "WITHDRAWN"
+    AVAILABLE = "AVAILABLE"
 
 
 class ReferenceType(Enum):
-    BACKGROUND = 'BACKGROUND'
-    RESULT = 'RESULT'
-    DERIVED = 'DERIVED'
+    BACKGROUND = "BACKGROUND"
+    RESULT = "RESULT"
+    DERIVED = "DERIVED"
 
 
 class MeasureParam(Enum):
-    GEOMETRIC_MEAN = 'GEOMETRIC_MEAN'
-    GEOMETRIC_LEAST_SQUARES_MEAN = 'GEOMETRIC_LEAST_SQUARES_MEAN'
-    LEAST_SQUARES_MEAN = 'LEAST_SQUARES_MEAN'
-    LOG_MEAN = 'LOG_MEAN'
-    MEAN = 'MEAN'
-    MEDIAN = 'MEDIAN'
-    NUMBER = 'NUMBER'
-    COUNT_OF_PARTICIPANTS = 'COUNT_OF_PARTICIPANTS'
-    COUNT_OF_UNITS = 'COUNT_OF_UNITS'
+    GEOMETRIC_MEAN = "GEOMETRIC_MEAN"
+    GEOMETRIC_LEAST_SQUARES_MEAN = "GEOMETRIC_LEAST_SQUARES_MEAN"
+    LEAST_SQUARES_MEAN = "LEAST_SQUARES_MEAN"
+    LOG_MEAN = "LOG_MEAN"
+    MEAN = "MEAN"
+    MEDIAN = "MEDIAN"
+    NUMBER = "NUMBER"
+    COUNT_OF_PARTICIPANTS = "COUNT_OF_PARTICIPANTS"
+    COUNT_OF_UNITS = "COUNT_OF_UNITS"
 
 
 class MeasureDispersionType(Enum):
-    NA = 'NA'
-    STANDARD_DEVIATION = 'STANDARD_DEVIATION'
-    STANDARD_ERROR = 'STANDARD_ERROR'
-    INTER_QUARTILE_RANGE = 'INTER_QUARTILE_RANGE'
-    FULL_RANGE = 'FULL_RANGE'
-    CONFIDENCE_80 = 'CONFIDENCE_80'
-    CONFIDENCE_90 = 'CONFIDENCE_90'
-    CONFIDENCE_95 = 'CONFIDENCE_95'
-    CONFIDENCE_975 = 'CONFIDENCE_975'
-    CONFIDENCE_99 = 'CONFIDENCE_99'
-    CONFIDENCE_OTHER = 'CONFIDENCE_OTHER'
-    GEOMETRIC_COEFFICIENT = 'GEOMETRIC_COEFFICIENT'
+    NA = "NA"
+    STANDARD_DEVIATION = "STANDARD_DEVIATION"
+    STANDARD_ERROR = "STANDARD_ERROR"
+    INTER_QUARTILE_RANGE = "INTER_QUARTILE_RANGE"
+    FULL_RANGE = "FULL_RANGE"
+    CONFIDENCE_80 = "CONFIDENCE_80"
+    CONFIDENCE_90 = "CONFIDENCE_90"
+    CONFIDENCE_95 = "CONFIDENCE_95"
+    CONFIDENCE_975 = "CONFIDENCE_975"
+    CONFIDENCE_99 = "CONFIDENCE_99"
+    CONFIDENCE_OTHER = "CONFIDENCE_OTHER"
+    GEOMETRIC_COEFFICIENT = "GEOMETRIC_COEFFICIENT"
 
 
 class OutcomeMeasureType(Enum):
-    PRIMARY = 'PRIMARY'
-    SECONDARY = 'SECONDARY'
-    OTHER_PRE_SPECIFIED = 'OTHER_PRE_SPECIFIED'
-    POST_HOC = 'POST_HOC'
+    PRIMARY = "PRIMARY"
+    SECONDARY = "SECONDARY"
+    OTHER_PRE_SPECIFIED = "OTHER_PRE_SPECIFIED"
+    POST_HOC = "POST_HOC"
 
 
 class ReportingStatus(Enum):
-    NOT_POSTED = 'NOT_POSTED'
-    POSTED = 'POSTED'
+    NOT_POSTED = "NOT_POSTED"
+    POSTED = "POSTED"
 
 
 class EventAssessment(Enum):
-    NON_SYSTEMATIC_ASSESSMENT = 'NON_SYSTEMATIC_ASSESSMENT'
-    SYSTEMATIC_ASSESSMENT = 'SYSTEMATIC_ASSESSMENT'
+    NON_SYSTEMATIC_ASSESSMENT = "NON_SYSTEMATIC_ASSESSMENT"
+    SYSTEMATIC_ASSESSMENT = "SYSTEMATIC_ASSESSMENT"
 
 
 class AgreementRestrictionType(Enum):
-    LTE60 = 'LTE60'
-    GT60 = 'GT60'
-    OTHER = 'OTHER'
+    LTE60 = "LTE60"
+    GT60 = "GT60"
+    OTHER = "OTHER"
 
 
 class BrowseLeafRelevance(Enum):
-    LOW = 'LOW'
-    HIGH = 'HIGH'
+    LOW = "LOW"
+    HIGH = "HIGH"
 
 
 class DesignMasking(Enum):
-    NONE = 'NONE'
-    SINGLE = 'SINGLE'
-    DOUBLE = 'DOUBLE'
-    TRIPLE = 'TRIPLE'
-    QUADRUPLE = 'QUADRUPLE'
+    NONE = "NONE"
+    SINGLE = "SINGLE"
+    DOUBLE = "DOUBLE"
+    TRIPLE = "TRIPLE"
+    QUADRUPLE = "QUADRUPLE"
 
 
 class WhoMasked(Enum):
-    PARTICIPANT = 'PARTICIPANT'
-    CARE_PROVIDER = 'CARE_PROVIDER'
-    INVESTIGATOR = 'INVESTIGATOR'
-    OUTCOMES_ASSESSOR = 'OUTCOMES_ASSESSOR'
+    PARTICIPANT = "PARTICIPANT"
+    CARE_PROVIDER = "CARE_PROVIDER"
+    INVESTIGATOR = "INVESTIGATOR"
+    OUTCOMES_ASSESSOR = "OUTCOMES_ASSESSOR"
 
 
 class AnalysisDispersionType(Enum):
-    STANDARD_DEVIATION = 'STANDARD_DEVIATION'
-    STANDARD_ERROR_OF_MEAN = 'STANDARD_ERROR_OF_MEAN'
+    STANDARD_DEVIATION = "STANDARD_DEVIATION"
+    STANDARD_ERROR_OF_MEAN = "STANDARD_ERROR_OF_MEAN"
 
 
 class ConfidenceIntervalNumSides(Enum):
-    ONE_SIDED = 'ONE_SIDED'
-    TWO_SIDED = 'TWO_SIDED'
+    ONE_SIDED = "ONE_SIDED"
+    TWO_SIDED = "TWO_SIDED"
 
 
 class NonInferiorityType(Enum):
-    SUPERIORITY = 'SUPERIORITY'
-    NON_INFERIORITY = 'NON_INFERIORITY'
-    EQUIVALENCE = 'EQUIVALENCE'
-    OTHER = 'OTHER'
-    NON_INFERIORITY_OR_EQUIVALENCE = 'NON_INFERIORITY_OR_EQUIVALENCE'
-    SUPERIORITY_OR_OTHER = 'SUPERIORITY_OR_OTHER'
-    NON_INFERIORITY_OR_EQUIVALENCE_LEGACY = 'NON_INFERIORITY_OR_EQUIVALENCE_LEGACY'
-    SUPERIORITY_OR_OTHER_LEGACY = 'SUPERIORITY_OR_OTHER_LEGACY'
+    SUPERIORITY = "SUPERIORITY"
+    NON_INFERIORITY = "NON_INFERIORITY"
+    EQUIVALENCE = "EQUIVALENCE"
+    OTHER = "OTHER"
+    NON_INFERIORITY_OR_EQUIVALENCE = "NON_INFERIORITY_OR_EQUIVALENCE"
+    SUPERIORITY_OR_OTHER = "SUPERIORITY_OR_OTHER"
+    NON_INFERIORITY_OR_EQUIVALENCE_LEGACY = "NON_INFERIORITY_OR_EQUIVALENCE_LEGACY"
+    SUPERIORITY_OR_OTHER_LEGACY = "SUPERIORITY_OR_OTHER_LEGACY"
 
 
 class UnpostedEventType(Enum):
-    RESET = 'RESET'
-    RELEASE = 'RELEASE'
-    UNRELEASE = 'UNRELEASE'
+    RESET = "RESET"
+    RELEASE = "RELEASE"
+    UNRELEASE = "UNRELEASE"
 
 
 class ViolationEventType(Enum):
-    VIOLATION_IDENTIFIED = 'VIOLATION_IDENTIFIED'
-    CORRECTION_CONFIRMED = 'CORRECTION_CONFIRMED'
-    PENALTY_IMPOSED = 'PENALTY_IMPOSED'
-    ISSUES_IN_LETTER_ADDRESSED_CONFIRMED = 'ISSUES_IN_LETTER_ADDRESSED_CONFIRMED'
+    VIOLATION_IDENTIFIED = "VIOLATION_IDENTIFIED"
+    CORRECTION_CONFIRMED = "CORRECTION_CONFIRMED"
+    PENALTY_IMPOSED = "PENALTY_IMPOSED"
+    ISSUES_IN_LETTER_ADDRESSED_CONFIRMED = "ISSUES_IN_LETTER_ADDRESSED_CONFIRMED"
 
 
 class GeoPoint(BaseModel):
@@ -669,7 +669,7 @@ class ErrorMessage(RootModel[str]):
 
 class FieldNode(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     altPieceNames: list[str] | None = None
     children: list[FieldNode] | None = None
@@ -695,7 +695,7 @@ class FieldNodeList(RootModel[list[FieldNode]]):
 
 class SearchArea(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     name: str
     param: str | None = None
@@ -705,7 +705,7 @@ class SearchArea(BaseModel):
 
 class EnumInfo(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     pieces: list[str]
     type: str
@@ -718,7 +718,7 @@ class EnumInfoList(RootModel[list[EnumInfo]]):
 
 class GzipStats(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     averageSizeBytes: int
     largestStudies: list[StudySize]
@@ -729,7 +729,7 @@ class GzipStats(BaseModel):
 
 class ListSizes(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     field: str
     maxSize: int | None = None
@@ -745,7 +745,7 @@ class ListSizesList(RootModel[list[ListSizes]]):
 
 class EnumStats(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     field: str
     missingStudiesCount: int
@@ -757,7 +757,7 @@ class EnumStats(BaseModel):
 
 class StringStats(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     field: str
     longest: LongestString | None = None
@@ -783,13 +783,13 @@ class EligibilityModule(BaseModel):
     minimumAge: Annotated[
         str | None,
         Field(
-            pattern='^\\d+ (Year|Years|Month|Months|Week|Weeks|Day|Days|Hour|Hours|Minute|Minutes)$'
+            pattern="^\\d+ (Year|Years|Month|Months|Week|Weeks|Day|Days|Hour|Hours|Minute|Minutes)$"
         ),
     ] = None
     maximumAge: Annotated[
         str | None,
         Field(
-            pattern='^\\d+ (Year|Years|Month|Months|Week|Weeks|Day|Days|Hour|Hours|Minute|Minutes)$'
+            pattern="^\\d+ (Year|Years|Month|Months|Week|Weeks|Day|Days|Hour|Hours|Minute|Minutes)$"
         ),
     ] = None
     stdAges: list[StandardAge] | None = None
@@ -851,7 +851,7 @@ class ArmGroup(BaseModel):
 
 class Organization(BaseModel):
     fullName: str | None = None
-    class_: Annotated[AgencyClass | None, Field(alias='class')] = None
+    class_: Annotated[AgencyClass | None, Field(alias="class")] = None
 
 
 class IpdSharingStatementModule(BaseModel):
@@ -925,7 +925,7 @@ class Location(BaseModel):
 
 class Sponsor(BaseModel):
     name: str | None = None
-    class_: Annotated[AgencyClass | None, Field(alias='class')] = None
+    class_: Annotated[AgencyClass | None, Field(alias="class")] = None
 
 
 class Official(BaseModel):
@@ -1026,7 +1026,7 @@ class FieldValuesStats(
 
 class SearchDocument(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     areas: list[SearchArea]
     name: str
@@ -1186,7 +1186,7 @@ class DesignModule(BaseModel):
     targetDuration: Annotated[
         str | None,
         Field(
-            pattern='^\\d+ (Year|Years|Month|Months|Week|Weeks|Day|Days|Hour|Hours|Minute|Minutes)$'
+            pattern="^\\d+ (Year|Years|Month|Months|Week|Weeks|Day|Days|Hour|Hours|Minute|Minutes)$"
         ),
     ] = None
     phases: list[Phase] | None = None
@@ -1301,7 +1301,7 @@ class StudyList(RootModel[list[Study]]):
 
     """
 
-    root: Annotated[list[Study], Field(title='Array of studies')]
+    root: Annotated[list[Study], Field(title="Array of studies")]
     """
     `study` field values of type `markup` are in markdown format.
 
@@ -1310,7 +1310,7 @@ class StudyList(RootModel[list[Study]]):
 
 class PagedStudies(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
         alias_generator=to_camel,
         populate_by_name=True,
     )

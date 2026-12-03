@@ -8,7 +8,7 @@ RIS_FIELD_MAPPING = {
     "PP": "Place of Publication (Bethesda MD)",
     "ID": "Database ID",
     "AB": "Abstract/Brief Summary",
-    "AN": "NCT ID", 
+    "AN": "NCT ID",
     "SF": "Source (ClinicalTrials.gov)",
     "ST": "Short Title",
     "TI": "Full Title",
@@ -17,7 +17,7 @@ RIS_FIELD_MAPPING = {
     "A2": "Secondary Sponsor",
     "C1": "Lead Sponsor/Organization",
     "C2": "Overall Status",
-    "C3": "Last Update Posted Date", 
+    "C3": "Last Update Posted Date",
     "C4": "Last Update Submit Date",
     "C5": "Study Type (Interventional/Observational)",
     "C6": "Results Status (Results Posted/No Results Submitted)",
@@ -25,7 +25,7 @@ RIS_FIELD_MAPPING = {
     "U1": "Other Identifiers (Grant numbers, Registry IDs, etc)",
     "RD": "Retrieval Date",
     "UR": "URL",
-    "ER": "End of Record marker"
+    "ER": "End of Record marker",
 }
 
 # Fields found in RIS that correspond to missing API sections
@@ -33,56 +33,57 @@ RIS_AVAILABLE_DATA = {
     "Basic Info": ["TI", "ST", "AN", "ID", "Y1", "Y2", "C1", "C2", "C3", "C4", "C5"],
     "Abstract": ["AB"],
     "Documents": ["C7"],  # Study Protocol, Statistical Analysis Plan, Informed Consent
-    "Results": ["C6"],    # Results Posted/No Results Submitted
+    "Results": ["C6"],  # Results Posted/No Results Submitted
     "Other IDs": ["U1"],  # Grant numbers, registry IDs
-    "URL": ["UR"]
+    "URL": ["UR"],
 }
 
 # Missing from RIS compared to API
 MISSING_IN_RIS = {
     "annotationSection": [
         "Annotation metadata",
-        "Processing timestamps", 
-        "Data quality indicators"
+        "Processing timestamps",
+        "Data quality indicators",
     ],
     "documentSection": [
         "Full document contents",
         "Document URLs/links",
-        "Document metadata beyond C7 tags"
+        "Document metadata beyond C7 tags",
     ],
     "resultsSection": [
         "Detailed results data",
         "Outcome measures",
         "Participant flow",
         "Baseline characteristics",
-        "Adverse events"
+        "Adverse events",
     ],
     "protocolSection_details": [
         "Detailed eligibility criteria",
         "Arms and interventions details",
         "Outcome measures",
         "Contacts and locations details",
-        "Study design details"
-    ]
+        "Study design details",
+    ],
 }
 
-def summarize_ris_coverage():
+
+def summarize_ris_coverage() -> None:
     """Summarize what's available in RIS vs API."""
     print("RIS FILE DATA COVERAGE ANALYSIS")
     print("=" * 60)
-    
+
     print("\n✓ AVAILABLE IN RIS FILE:")
     for category, fields in RIS_AVAILABLE_DATA.items():
         print(f"\n{category}:")
         for field in fields:
             print(f"  - {field}: {RIS_FIELD_MAPPING[field]}")
-    
+
     print("\n✗ MISSING FROM RIS (but available in API):")
     for section, items in MISSING_IN_RIS.items():
         print(f"\n{section}:")
         for item in items:
             print(f"  - {item}")
-    
+
     print("\n" + "=" * 60)
     print("SUMMARY:")
     print("- RIS contains basic metadata and document indicators (C7 field)")
@@ -90,6 +91,7 @@ def summarize_ris_coverage():
     print("- RIS does NOT contain detailed results data")
     print("- RIS does NOT contain annotation/processing metadata")
     print("- RIS has limited protocol details compared to API")
+
 
 if __name__ == "__main__":
     summarize_ris_coverage()

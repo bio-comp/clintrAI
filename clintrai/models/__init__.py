@@ -2,22 +2,22 @@
 
 from clintrai.models.trial import (
     ClinicalTrial,
-    StudyInfo,
-    Intervention,
-    Outcome,
-    Sponsor,
-    Location,
     Contact,
     Eligibility,
+    Intervention,
+    Location,
+    Outcome,
+    Sponsor,
+    StudyInfo,
 )
 
 __all__ = [
     "ClinicalTrial",
-    "StudyInfo",
-    "Intervention",
-    "Outcome",
-    "Sponsor",
-    "Location",
     "Contact",
     "Eligibility",
+    "Intervention",
+    "Location",
+    "Outcome",
+    "Sponsor",
+    "StudyInfo",
 ]

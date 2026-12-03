@@ -346,8 +346,8 @@ FROM python:3.12-slim as builder
 # Install system dependencies and build tools
 RUN apt-get update && apt-get install -y gcc g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY pyproject.toml poetry.lock ./
-RUN pip install --no-cache-dir poetry && poetry install --no-dev --no-interaction --no-ansi
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev
 
 # Final, smaller production image
 FROM python:3.12-slim as production

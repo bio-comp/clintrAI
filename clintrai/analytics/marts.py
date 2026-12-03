@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 import json
-from pathlib import Path
 import statistics
 import time
+from typing import TYPE_CHECKING
 
 import duckdb
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 FACT_TABLE_SOURCE_MAP: dict[str, str] = {
     "trial_fact": "trial",
@@ -70,14 +73,19 @@ def _export_mart(
 
     partition_path = fact_output_dir / f"source_snapshot_id={source_snapshot_id}"
 
-    row_count = connection.execute(
+    count_row = connection.execute(
         f"""
         select count(*)
         from read_parquet('{_sql_quote(str(partition_path / "*.parquet"))}')
         """
-    ).fetchone()[0]
+    ).fetchone()
+    if count_row is None:
+        raise RuntimeError(
+            f"DuckDB count query returned no row for partition {partition_path}"
+        )
+    row_count = int(count_row[0])
 
-    return int(row_count), export_seconds, partition_path
+    return row_count, export_seconds, partition_path
 
 
 def _benchmark_query(
@@ -130,7 +138,8 @@ def export_analytics_marts(
     ]
     if missing_sources:
         raise FileNotFoundError(
-            "Missing canonical parquet source files for: " + ", ".join(sorted(missing_sources))
+            "Missing canonical parquet source files for: "
+            + ", ".join(sorted(missing_sources))
         )
 
     output_dir.mkdir(parents=True, exist_ok=True)

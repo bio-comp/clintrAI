@@ -30,8 +30,13 @@ class HybridRetrievalQuery:
             raise ValueError("lexical_weight and semantic_weight must be >= 0")
         if self.query_embedding is not None and len(self.query_embedding) == 0:
             raise ValueError("query_embedding cannot be empty")
-        if self.query_embedding is not None and (self.lexical_weight + self.semantic_weight) <= 0:
-            raise ValueError("semantic retrieval requires lexical_weight + semantic_weight > 0")
+        if (
+            self.query_embedding is not None
+            and (self.lexical_weight + self.semantic_weight) <= 0
+        ):
+            raise ValueError(
+                "semantic retrieval requires lexical_weight + semantic_weight > 0"
+            )
 
 
 def _tokenize(text: str) -> list[str]:
@@ -63,7 +68,9 @@ def _cosine_similarity(lhs: Sequence[float], rhs: Sequence[float]) -> float:
     return dot / (lhs_norm * rhs_norm)
 
 
-def _semantic_score(query_embedding: Sequence[float], candidate_embedding: object) -> float:
+def _semantic_score(
+    query_embedding: Sequence[float], candidate_embedding: object
+) -> float:
     if not isinstance(candidate_embedding, Sequence):
         return 0.0
     if len(candidate_embedding) == 0:
@@ -74,7 +81,9 @@ def _semantic_score(query_embedding: Sequence[float], candidate_embedding: objec
     except (TypeError, ValueError):
         return 0.0
 
-    return _cosine_similarity([float(value) for value in query_embedding], candidate_vector)
+    return _cosine_similarity(
+        [float(value) for value in query_embedding], candidate_vector
+    )
 
 
 def _minmax_normalize(scores: list[float]) -> list[float]:
@@ -92,7 +101,9 @@ def _minmax_normalize(scores: list[float]) -> list[float]:
     return [(score - minimum) / denominator for score in scores]
 
 
-def _matches_filters(record: Mapping[str, object], filters: Mapping[str, object]) -> bool:
+def _matches_filters(
+    record: Mapping[str, object], filters: Mapping[str, object]
+) -> bool:
     for key, expected in filters.items():
         actual = record.get(key)
         if isinstance(expected, _ITERABLE_FILTER_TYPES):
@@ -114,7 +125,9 @@ def hybrid_retrieve(
     Returns candidate rows with `lexical_score`, `semantic_score`, and `combined_score`
     while preserving source/provenance identifiers from the input records.
     """
-    filtered = [record for record in records if _matches_filters(record, query.metadata_filters)]
+    filtered = [
+        record for record in records if _matches_filters(record, query.metadata_filters)
+    ]
     if not filtered:
         return []
 
@@ -124,46 +137,42 @@ def hybrid_retrieve(
     ]
     lexical_normalized = _minmax_normalize(lexical_scores)
 
-    semantic_enabled = query.query_embedding is not None
-    semantic_scores = (
-        [
-            _semantic_score(query.query_embedding, record.get("embedding"))
+    query_embedding = query.query_embedding
+    if query_embedding is not None:
+        semantic_scores = [
+            _semantic_score(query_embedding, record.get("embedding"))
             for record in filtered
         ]
-        if semantic_enabled
-        else [0.0 for _ in filtered]
-    )
-    semantic_normalized = _minmax_normalize(semantic_scores)
-
-    if semantic_enabled:
         weight_total = query.lexical_weight + query.semantic_weight
         lexical_weight = query.lexical_weight / weight_total
         semantic_weight = query.semantic_weight / weight_total
     else:
+        semantic_scores = [0.0 for _ in filtered]
         lexical_weight = 1.0
         semantic_weight = 0.0
+    semantic_normalized = _minmax_normalize(semantic_scores)
 
-    scored_rows: list[dict[str, object]] = []
+    scored_entries: list[tuple[float, float, float, str, dict[str, object]]] = []
     for index, record in enumerate(filtered):
-        combined_score = (
-            lexical_normalized[index] * lexical_weight
-            + semantic_normalized[index] * semantic_weight
-        )
+        lexical_norm = lexical_normalized[index]
+        semantic_norm = semantic_normalized[index]
+        combined_score = lexical_norm * lexical_weight + semantic_norm * semantic_weight
         if combined_score < query.min_combined_score:
             continue
 
         row = dict(record)
-        row["lexical_score"] = lexical_normalized[index]
-        row["semantic_score"] = semantic_normalized[index]
+        row["lexical_score"] = lexical_norm
+        row["semantic_score"] = semantic_norm
         row["combined_score"] = combined_score
-        scored_rows.append(row)
-
-    scored_rows.sort(
-        key=lambda row: (
-            -float(row["combined_score"]),
-            -float(row["semantic_score"]),
-            -float(row["lexical_score"]),
-            str(row.get("document_chunk_id", "")),
+        scored_entries.append(
+            (
+                combined_score,
+                semantic_norm,
+                lexical_norm,
+                str(row.get("document_chunk_id", "")),
+                row,
+            )
         )
-    )
-    return scored_rows[: query.top_k]
+
+    scored_entries.sort(key=lambda entry: (-entry[0], -entry[1], -entry[2], entry[3]))
+    return [entry[4] for entry in scored_entries[: query.top_k]]

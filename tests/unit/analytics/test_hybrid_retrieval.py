@@ -45,7 +45,7 @@ def _sample_records() -> list[dict[str, object]]:
     ]
 
 
-def test_hybrid_retrieve_supports_metadata_filters_and_vector_similarity():
+def test_hybrid_retrieve_supports_metadata_filters_and_vector_similarity() -> None:
     """Metadata filters should constrain rows before semantic ranking."""
     query = HybridRetrievalQuery(
         query_text="EGFR mutation positive",
@@ -61,7 +61,7 @@ def test_hybrid_retrieve_supports_metadata_filters_and_vector_similarity():
     assert results[0]["document_chunk_id"] == 1
 
 
-def test_hybrid_retrieve_uses_lexical_fallback_when_query_embedding_missing():
+def test_hybrid_retrieve_uses_lexical_fallback_when_query_embedding_missing() -> None:
     """Lexical ranking should still return good candidates when embedding is absent."""
     query = HybridRetrievalQuery(
         query_text="uncontrolled hypertension",
@@ -74,11 +74,15 @@ def test_hybrid_retrieve_uses_lexical_fallback_when_query_embedding_missing():
 
     assert results
     assert results[0]["document_chunk_id"] == 2
-    assert results[0]["lexical_score"] > 0.0
-    assert results[0]["combined_score"] > 0.0
+    lexical_score = results[0]["lexical_score"]
+    combined_score = results[0]["combined_score"]
+    assert isinstance(lexical_score, float)
+    assert isinstance(combined_score, float)
+    assert lexical_score > 0.0
+    assert combined_score > 0.0
 
 
-def test_hybrid_retrieve_returns_source_provenance_fields():
+def test_hybrid_retrieve_returns_source_provenance_fields() -> None:
     """Returned hits should include source/provenance identifiers."""
     query = HybridRetrievalQuery(
         query_text="pd-1 measurable disease",
@@ -95,7 +99,7 @@ def test_hybrid_retrieve_returns_source_provenance_fields():
     assert result["source_document_path"] == "docs/protocol_c.pdf"
 
 
-def test_hybrid_retrieve_smoke_precision_and_latency():
+def test_hybrid_retrieve_smoke_precision_and_latency() -> None:
     """Smoke test: relevant top hit and bounded runtime for moderate candidate set."""
     records = []
     for idx in range(500):

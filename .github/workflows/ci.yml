@@ -15,7 +15,7 @@ concurrency:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Check out repository
@@ -24,34 +24,27 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.12"
+          python-version: "3.12.16"
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v8.3.2
         with:
           enable-cache: true
+          version: "0.8.4"
 
-      - name: Run unit tests
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-        run: >-
-          uv run --no-project
-          --with pytest
-          --with pytest-asyncio
-          --with pydantic
-          --with polars
-          --with httpx
-          --with curl-cffi
-          --with tenacity
-          --with loguru
-          --with duckdb
-          python -m pytest -q -p no:cacheprovider
+      - name: Locked engineering gates and wheel qualification
+        run: sh scripts/verify.sh
 
-      - name: Run Ruff correctness checks
-        run: >-
-          uv run --no-project --with ruff
-          ruff check clintrai tests scripts airflow
-          --select E9,F63,F7,F82,B
-
-      - name: Build package artifacts
-        run: uv build
+      - name: Optional orchestration profile import check
+        run: |
+          uv sync --locked --no-dev --extra orchestration
+          uv run --no-sync python -c "
+          import spacy
+          from clintrai.metaflow.clinical_trials_flow import ClinicalTrialsFlow
+          from clintrai.metaflow.nlp_processing import extract_nlp_features
+          from clintrai.metaflow.embeddings import create_empty_embeddings_dataframe
+          feats = extract_nlp_features('EGFR placebo trial', spacy.blank('en'), stop_words={'placebo'})
+          assert feats['token_count'] == 2
+          assert create_empty_embeddings_dataframe().is_empty()
+          assert hasattr(ClinicalTrialsFlow, 'start')
+          "

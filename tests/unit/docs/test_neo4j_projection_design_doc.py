@@ -14,17 +14,19 @@ def _load_design_doc() -> str:
 
 
 def _load_query_catalog() -> str:
-    assert QUERY_CATALOG_PATH.exists(), f"Expected query catalog at {QUERY_CATALOG_PATH}"
+    assert QUERY_CATALOG_PATH.exists(), (
+        f"Expected query catalog at {QUERY_CATALOG_PATH}"
+    )
     return QUERY_CATALOG_PATH.read_text(encoding="utf-8").lower()
 
 
-def test_design_doc_and_query_catalog_exist():
+def test_design_doc_and_query_catalog_exist() -> None:
     """Neo4j projection design artifacts should exist."""
     assert DESIGN_DOC_PATH.exists()
     assert QUERY_CATALOG_PATH.exists()
 
 
-def test_design_doc_defines_projection_schema_from_canonical():
+def test_design_doc_defines_projection_schema_from_canonical() -> None:
     """Design doc should define graph schema as a canonical projection."""
     content = _load_design_doc()
 
@@ -35,7 +37,7 @@ def test_design_doc_defines_projection_schema_from_canonical():
     assert "sponsor" in content
 
 
-def test_design_doc_documents_incremental_and_replay_sync_strategy():
+def test_design_doc_documents_incremental_and_replay_sync_strategy() -> None:
     """ETL strategy should include bootstrap, incremental sync, and replay/backfill."""
     content = _load_design_doc()
 
@@ -46,7 +48,7 @@ def test_design_doc_documents_incremental_and_replay_sync_strategy():
     assert "merge" in content
 
 
-def test_query_catalog_covers_core_traversal_use_cases():
+def test_query_catalog_covers_core_traversal_use_cases() -> None:
     """Core traversal query use cases should be represented in the query catalog."""
     content = _load_query_catalog()
 
@@ -54,10 +56,12 @@ def test_query_catalog_covers_core_traversal_use_cases():
     assert "use case 2" in content
     assert "use case 3" in content
     assert "use case 4" in content
-    assert "match (s:sponsor)-[:sponsors]->(t:trial)-[:studies]->(c:condition)" in content
+    assert (
+        "match (s:sponsor)-[:sponsors]->(t:trial)-[:studies]->(c:condition)" in content
+    )
 
 
-def test_design_doc_marks_graph_layer_non_authoritative():
+def test_design_doc_marks_graph_layer_non_authoritative() -> None:
     """Design doc must explicitly mark Neo4j as non-authoritative."""
     content = _load_design_doc()
 

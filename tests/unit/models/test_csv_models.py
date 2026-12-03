@@ -1,25 +1,28 @@
 """Tests for CSV clinical trial Pydantic models."""
 
-import pytest
-from datetime import date
 from pydantic import ValidationError
+import pytest
 
 from clintrai.models.csv_models import (
     ClinicalTrialCSVRecord,
-    HarmonizedClinicalTrial,
+    DataHarmonizationStats,
     DocumentReference,
-    DataHarmonizationStats
+    HarmonizedClinicalTrial,
 )
 from clintrai.models.types import (
-    DataSource, DocumentSource, DocumentType, StudyStatus, StudyType, 
-    StudyResults, Sex, StudyPhase
+    DataSource,
+    DocumentSource,
+    DocumentType,
+    Sex,
+    StudyStatus,
+    StudyType,
 )
 
 
 class TestClinicalTrialCSVRecord:
     """Test cases for ClinicalTrialCSVRecord model."""
-    
-    def test_valid_csv_record_creation(self):
+
+    def test_valid_csv_record_creation(self) -> None:
         """Test creating a valid CSV record with real data."""
         # Real data from first row of ctg-studies.csv
         csv_data = {
@@ -52,29 +55,32 @@ class TestClinicalTrialCSVRecord:
             "Results First Posted": "",
             "Last Update Posted": "2023-07-12",
             "Locations": "Highland Hospital, Rochester, New York, 14642, United States",
-            "Study Documents": ""
+            "Study Documents": "",
         }
-        
+
         record = ClinicalTrialCSVRecord(**csv_data)
-        
+
         # Test core fields
         assert record.nct_number == "NCT01588665"
-        assert record.study_title == "Relative Contributions of Red Cell Catabolism and Dietary Absorption to Fetal Iron Accretion During Pregnancy"
+        assert (
+            record.study_title
+            == "Relative Contributions of Red Cell Catabolism and Dietary Absorption to Fetal Iron Accretion During Pregnancy"
+        )
         assert str(record.study_url) == "https://clinicaltrials.gov/study/NCT01588665"
         assert record.study_status == StudyStatus.COMPLETED
         assert record.sex == Sex.FEMALE
         assert record.enrollment == 23
-        
+
         # Test that empty strings are converted to None
         assert record.acronym is None
         assert record.interventions is None
         assert record.phases is None
-        
+
         # Test that we can extract lists
         conditions = record.conditions_list
         assert conditions == ["Iron Deficiency"]
-    
-    def test_csv_record_with_pipe_separated_values(self):
+
+    def test_csv_record_with_pipe_separated_values(self) -> None:
         """Test CSV record with pipe-separated lists."""
         csv_data = {
             "NCT Number": "NCT03750565",
@@ -83,62 +89,62 @@ class TestClinicalTrialCSVRecord:
             "Study Status": "COMPLETED",
             "Conditions": "Inflammatory Bowel Diseases|IBD",
             "Interventions": "DRUG: TD-1473 - Dose A|DRUG: TD-1473 - Dose B|DRUG: TD-1473 - Dose C|DRUG: Placebo",
-            "Collaborators": "Multiple Sponsors|Test University|Research Center"
+            "Collaborators": "Multiple Sponsors|Test University|Research Center",
         }
-        
+
         record = ClinicalTrialCSVRecord(**csv_data)
-        
+
         # Test extraction of pipe-separated lists
         conditions = record.conditions_list
         assert conditions == ["Inflammatory Bowel Diseases", "IBD"]
-        
+
         interventions = record.interventions_list
         expected_interventions = [
             "DRUG: TD-1473 - Dose A",
-            "DRUG: TD-1473 - Dose B", 
+            "DRUG: TD-1473 - Dose B",
             "DRUG: TD-1473 - Dose C",
-            "DRUG: Placebo"
+            "DRUG: Placebo",
         ]
         assert interventions == expected_interventions
-    
-    def test_nct_number_validation(self):
+
+    def test_nct_number_validation(self) -> None:
         """Test NCT number validation."""
         # Valid NCT number
         record = ClinicalTrialCSVRecord(nct_number="NCT01234567")
         assert record.nct_number == "NCT01234567"
-        
+
         # Invalid NCT number (missing NCT prefix)
         with pytest.raises(ValidationError) as exc_info:
             ClinicalTrialCSVRecord(nct_number="01234567")
         assert "NCT number must start with" in str(exc_info.value)
-        
+
         # Test case insensitivity - should be converted to uppercase
         record = ClinicalTrialCSVRecord(nct_number="nct01234567")
         assert record.nct_number == "NCT01234567"
-    
-    def test_document_url_extraction(self):
+
+    def test_document_url_extraction(self) -> None:
         """Test extraction of URLs from study documents field."""
         csv_data = {
             "NCT Number": "NCT01234567",
-            "Study Documents": "Protocol: https://example.com/protocol.pdf, Results: https://example.com/results.pdf"
+            "Study Documents": "Protocol: https://example.com/protocol.pdf, Results: https://example.com/results.pdf",
         }
-        
+
         record = ClinicalTrialCSVRecord(**csv_data)
         urls = record.document_urls
-        
+
         expected_urls = [
             "https://example.com/protocol.pdf",
-            "https://example.com/results.pdf"
+            "https://example.com/results.pdf",
         ]
         assert urls == expected_urls
-    
-    def test_empty_study_documents(self):
+
+    def test_empty_study_documents(self) -> None:
         """Test handling of empty study documents field."""
         record = ClinicalTrialCSVRecord(nct_number="NCT01234567")
-        
+
         # Test with None
         assert record.document_urls == []
-        
+
         # Test with empty string after validation
         record.study_documents = ""
         assert record.document_urls == []
@@ -146,8 +152,8 @@ class TestClinicalTrialCSVRecord:
 
 class TestHarmonizedClinicalTrial:
     """Test cases for HarmonizedClinicalTrial model."""
-    
-    def test_harmonized_trial_creation(self):
+
+    def test_harmonized_trial_creation(self) -> None:
         """Test creating a harmonized clinical trial."""
         trial_data = {
             "nct_id": "NCT01588665",
@@ -161,24 +167,24 @@ class TestHarmonizedClinicalTrial:
             "interventions": [],
             "lead_sponsor": "Cornell University",
             "sex": Sex.FEMALE,
-            "enrollment": 23
+            "enrollment": 23,
         }
-        
+
         trial = HarmonizedClinicalTrial(**trial_data)
-        
+
         assert trial.nct_id == "NCT01588665"
         assert trial.data_source == DataSource.JSON_PRIORITY
         assert trial.conditions == ["Iron Deficiency", "Pregnancy"]
         assert trial.interventions == []
         assert trial.has_results is False
-        
+
         # Test helper methods
         assert trial.has_json_data is True
         assert trial.is_interventional is False
         assert trial.is_recruiting is False
         assert trial.document_count == 0
-    
-    def test_harmonized_trial_with_camel_case_input(self):
+
+    def test_harmonized_trial_with_camel_case_input(self) -> None:
         """Test that camelCase input is properly converted to snake_case."""
         trial_data = {
             "nctId": "NCT01234567",
@@ -186,11 +192,11 @@ class TestHarmonizedClinicalTrial:
             "officialTitle": "Test Study",
             "overallStatus": StudyStatus.RECRUITING,
             "hasResults": True,
-            "leadSponsor": "Test University"
+            "leadSponsor": "Test University",
         }
-        
+
         trial = HarmonizedClinicalTrial(**trial_data)
-        
+
         # Should be accessible via snake_case attributes
         assert trial.nct_id == "NCT01234567"
         assert trial.data_source == DataSource.JSON_PRIORITY
@@ -198,63 +204,63 @@ class TestHarmonizedClinicalTrial:
         assert trial.overall_status == StudyStatus.RECRUITING
         assert trial.has_results is True
         assert trial.lead_sponsor == "Test University"
-    
-    def test_recruiting_status_detection(self):
+
+    def test_recruiting_status_detection(self) -> None:
         """Test detection of recruiting status."""
         recruiting_statuses = [
             StudyStatus.RECRUITING,
-            StudyStatus.NOT_YET_RECRUITING, 
-            StudyStatus.ENROLLING_BY_INVITATION
+            StudyStatus.NOT_YET_RECRUITING,
+            StudyStatus.ENROLLING_BY_INVITATION,
         ]
-        
+
         for status in recruiting_statuses:
             trial = HarmonizedClinicalTrial(
                 nct_id="NCT01234567",
                 data_source=DataSource.CSV_ONLY,
-                overall_status=status
+                overall_status=status,
             )
             assert trial.is_recruiting is True
-        
+
         # Test non-recruiting status
         trial = HarmonizedClinicalTrial(
             nct_id="NCT01234567",
             data_source=DataSource.CSV_ONLY,
-            overall_status=StudyStatus.COMPLETED
+            overall_status=StudyStatus.COMPLETED,
         )
         assert trial.is_recruiting is False
-    
-    def test_interventional_study_detection(self):
+
+    def test_interventional_study_detection(self) -> None:
         """Test detection of interventional studies."""
         trial = HarmonizedClinicalTrial(
             nct_id="NCT01234567",
             data_source=DataSource.CSV_ONLY,
-            study_type=StudyType.INTERVENTIONAL
+            study_type=StudyType.INTERVENTIONAL,
         )
         assert trial.is_interventional is True
-        
+
         trial = HarmonizedClinicalTrial(
-            nct_id="NCT01234567", 
+            nct_id="NCT01234567",
             data_source=DataSource.CSV_ONLY,
-            study_type="OBSERVATIONAL"
+            study_type="OBSERVATIONAL",
         )
         assert trial.is_interventional is False
-    
-    def test_document_counting(self):
+
+    def test_document_counting(self) -> None:
         """Test document counting functionality."""
         trial = HarmonizedClinicalTrial(
             nct_id="NCT01234567",
             data_source=DataSource.MERGED,
             document_urls=["https://example.com/protocol.pdf"],
-            document_filenames=["results.pdf", "appendix.pdf"]
+            document_filenames=["results.pdf", "appendix.pdf"],
         )
-        
+
         assert trial.document_count == 3
 
 
 class TestDocumentReference:
     """Test cases for DocumentReference model."""
-    
-    def test_document_reference_creation(self):
+
+    def test_document_reference_creation(self) -> None:
         """Test creating a document reference."""
         doc_data = {
             "nct_id": "NCT01234567",
@@ -262,78 +268,74 @@ class TestDocumentReference:
             "document_type": DocumentType.PROTOCOL,
             "filename": "protocol.pdf",
             "url": "https://example.com/protocol.pdf",
-            "size_bytes": 1024000
+            "size_bytes": 1024000,
         }
-        
+
         doc = DocumentReference(**doc_data)
-        
+
         assert doc.nct_id == "NCT01234567"
         assert doc.source == DocumentSource.CSV
         assert doc.document_type == DocumentType.PROTOCOL
         assert doc.filename == "protocol.pdf"
         assert doc.size_bytes == 1024000
-        
+
         # Test helper methods
         assert doc.file_extension == "pdf"
         assert doc.is_pdf is True
-    
-    def test_file_extension_extraction(self):
+
+    def test_file_extension_extraction(self) -> None:
         """Test file extension extraction from filename and URL."""
         # Test with filename
         doc = DocumentReference(
             nct_id="NCT01234567",
             source=DocumentSource.JSON,
-            filename="study_protocol.pdf"
+            filename="study_protocol.pdf",
         )
         assert doc.file_extension == "pdf"
-        
+
         # Test with URL when no filename
         doc = DocumentReference(
             nct_id="NCT01234567",
             source=DocumentSource.EXTERNAL,
-            url="https://example.com/document.docx"
+            url="https://example.com/document.docx",
         )
         assert doc.file_extension == "docx"
-        
+
         # Test with URL containing query parameters
         doc = DocumentReference(
             nct_id="NCT01234567",
             source=DocumentSource.EXTERNAL,
-            url="https://example.com/document.pdf?version=1"
+            url="https://example.com/document.pdf?version=1",
         )
         assert doc.file_extension == "pdf"
-        
+
         # Test with no extension
         doc = DocumentReference(
-            nct_id="NCT01234567",
-            source=DocumentSource.CSV,
-            filename="document"
+            nct_id="NCT01234567", source=DocumentSource.CSV, filename="document"
         )
         assert doc.file_extension is None
-    
-    def test_pdf_detection(self):
+
+    def test_pdf_detection(self) -> None:
         """Test PDF document detection."""
         # Test PDF file
         doc = DocumentReference(
             nct_id="NCT01234567",
             source=DocumentSource.JSON,
-            filename="protocol.PDF"  # Test case insensitivity
+            filename="protocol.PDF",  # Test case insensitivity
         )
         assert doc.is_pdf is True
-        
+
         # Test non-PDF file
         doc = DocumentReference(
-            nct_id="NCT01234567",
-            source=DocumentSource.CSV,
-            filename="data.xlsx"
+            nct_id="NCT01234567", source=DocumentSource.CSV, filename="data.xlsx"
         )
         assert doc.is_pdf is False
 
 
 class TestDataHarmonizationStats:
     """Test cases for DataHarmonizationStats model."""
-    
-    def test_stats_creation_and_calculations(self):
+
+    def test_stats_creation_and_calculations(self) -> None:
         """Test creating stats and calculated properties."""
         stats = DataHarmonizationStats(
             csv_study_count=1000,
@@ -342,18 +344,18 @@ class TestDataHarmonizationStats:
             csv_only_count=400,
             json_only_count=200,
             harmonized_count=1000,
-            document_url_count=300
+            document_url_count=300,
         )
-        
+
         assert stats.csv_study_count == 1000
         assert stats.overlap_count == 600
         assert stats.harmonized_count == 1000
-        
+
         # Test calculated properties
         assert stats.overlap_percentage == 60.0  # 600/1000 * 100
         assert stats.json_coverage_percentage == 80.0  # 800/1000 * 100
-    
-    def test_stats_with_zero_csv_studies(self):
+
+    def test_stats_with_zero_csv_studies(self) -> None:
         """Test stats calculations when no CSV studies exist."""
         stats = DataHarmonizationStats(
             csv_study_count=0,
@@ -362,14 +364,14 @@ class TestDataHarmonizationStats:
             csv_only_count=0,
             json_only_count=100,
             harmonized_count=100,
-            document_url_count=50
+            document_url_count=50,
         )
-        
+
         # Should handle division by zero gracefully
         assert stats.overlap_percentage == 0.0
         assert stats.json_coverage_percentage == 0.0
-    
-    def test_stats_with_processing_errors(self):
+
+    def test_stats_with_processing_errors(self) -> None:
         """Test stats with processing errors tracking."""
         stats = DataHarmonizationStats(
             csv_study_count=100,
@@ -379,8 +381,8 @@ class TestDataHarmonizationStats:
             json_only_count=20,
             harmonized_count=95,  # 5 failed to harmonize
             document_url_count=30,
-            processing_errors=5
+            processing_errors=5,
         )
-        
+
         assert stats.processing_errors == 5
         assert stats.harmonized_count == 95
