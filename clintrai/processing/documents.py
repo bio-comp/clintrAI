@@ -17,6 +17,7 @@ import httpx
 from loguru import logger
 import polars as pl
 
+from clintrai.logging import redact_text, redact_url
 from clintrai.models.types import HarmonizedFieldName
 
 if TYPE_CHECKING:
@@ -243,7 +244,12 @@ async def _download_single_document(
         doc_info["status"] = "downloaded"
 
         logger.debug(
-            f"Downloaded {doc_info['nct_id']}/{doc_info['filename']} ({len(content) / 1024:.1f}KB)"
+            f"Downloaded {doc_info['nct_id']}/{doc_info['filename']} ({len(content) / 1024:.1f}KB)",
+            event="document_download_succeeded",
+            nct_id=doc_info["nct_id"],
+            url=redact_url(doc_info["url"]),
+            snapshot_id=doc_info.get("source_snapshot_id"),
+            size_bytes=len(content),
         )
 
     except httpx.TimeoutException:
@@ -253,7 +259,7 @@ async def _download_single_document(
             "Document download timed out",
             event="document_download_timeout",
             nct_id=doc_info["nct_id"],
-            url=doc_info["url"],
+            url=redact_url(doc_info["url"]),
             snapshot_id=doc_info.get("source_snapshot_id"),
         )
     except httpx.HTTPStatusError as e:
@@ -263,18 +269,20 @@ async def _download_single_document(
             f"Document download returned HTTP {e.response.status_code}",
             event="document_download_http_error",
             nct_id=doc_info["nct_id"],
-            url=doc_info["url"],
+            url=redact_url(doc_info["url"]),
             status_code=e.response.status_code,
             snapshot_id=doc_info.get("source_snapshot_id"),
         )
     except Exception as e:
         doc_info["status"] = "failed"
         doc_info["error"] = str(e)
+        safe_url = redact_url(doc_info["url"])
+        safe_error = redact_text(str(e))
         logger.warning(
-            f"Failed to download {doc_info['url']}: {e}",
+            f"Failed to download {safe_url}: {safe_error}",
             event="document_download_failed",
             nct_id=doc_info["nct_id"],
-            url=doc_info["url"],
+            url=safe_url,
             snapshot_id=doc_info.get("source_snapshot_id"),
         )
 
@@ -534,7 +542,7 @@ async def process_document_downloads(
         return updated_documents, stats
     except Exception as exc:
         logger.error(
-            f"Document snapshot run failed: {exc}",
+            f"Document snapshot run failed: {redact_text(str(exc))}",
             event="document_snapshot_failed",
             snapshot_id=run_snapshot_id,
             error_type=type(exc).__name__,

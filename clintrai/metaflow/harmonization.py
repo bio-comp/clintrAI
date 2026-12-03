@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, TypedDict
 
 from loguru import logger
@@ -44,12 +45,44 @@ class OverlapStats(TypedDict):
     json_only: set[str]
 
 
-class OverlapInput(TypedDict, total=False):
-    """Minimal subset of overlap keys required by harmonize_data."""
+class OverlapInput(TypedDict):
+    """Required overlap key sets consumed by harmonize_data."""
 
     overlap: set[str]
     csv_only: set[str]
     json_only: set[str]
+
+
+_REQUIRED_OVERLAP_KEYS: tuple[str, ...] = ("overlap", "csv_only", "json_only")
+_HAS_CSV_COL = "_has_csv_source"
+_HAS_JSON_COL = "_has_json_source"
+
+
+def _extract_required_overlap_sets(
+    overlap_stats: Mapping[str, object],
+) -> tuple[set[str], set[str], set[str]]:
+    """Validate and extract required overlap ID sets fail-closed."""
+    if not isinstance(overlap_stats, Mapping):
+        raise TypeError("overlap_stats must be a mapping")
+    missing = [key for key in _REQUIRED_OVERLAP_KEYS if key not in overlap_stats]
+    if missing:
+        raise ValueError("overlap_stats missing required key(s): " + ", ".join(missing))
+
+    validated: dict[str, set[str]] = {}
+    for key in _REQUIRED_OVERLAP_KEYS:
+        raw_value = overlap_stats[key]
+        if not isinstance(raw_value, set | frozenset):
+            raise TypeError(
+                f"overlap_stats[{key!r}] must be a set of NCT IDs, "
+                f"got {type(raw_value).__name__}"
+            )
+        if not all(isinstance(item, str) and item.strip() for item in raw_value):
+            raise ValueError(
+                f"overlap_stats[{key!r}] must contain only non-empty string NCT IDs"
+            )
+        validated[key] = set(raw_value)
+
+    return validated["overlap"], validated["csv_only"], validated["json_only"]
 
 
 class StrategyConfig(TypedDict):
@@ -142,31 +175,30 @@ def get_strategy_config(strategy: DeduplicationStrategy) -> StrategyConfig:
     Returns:
         dict: Configuration with coalesce function and source logic
     """
+    has_json = pl.col(_HAS_JSON_COL).fill_null(False)
+    has_csv = pl.col(_HAS_CSV_COL).fill_null(False)
     strategies: dict[DeduplicationStrategy, StrategyConfig] = {
         DeduplicationStrategy.JSON_PRIORITY: {
             "coalesce_func": apply_json_priority_coalescing,
-            "source_logic": pl.when(
-                pl.col(JSONSourceField.JSON_OFFICIAL_TITLE.value).is_not_null()
-            )
+            "source_logic": pl.when(has_json & has_csv)
             .then(pl.lit(DataSource.JSON_PRIORITY.value))
+            .when(has_json)
+            .then(pl.lit(DataSource.JSON_ONLY.value))
             .otherwise(pl.lit(DataSource.CSV_ONLY.value)),
         },
         DeduplicationStrategy.CSV_PRIORITY: {
             "coalesce_func": apply_csv_priority_coalescing,
-            "source_logic": pl.when(
-                pl.col(HarmonizedFieldName.TITLE.value).is_not_null()
-            )
+            "source_logic": pl.when(has_json & has_csv)
             .then(pl.lit(DataSource.CSV_PRIORITY.value))
+            .when(has_csv)
+            .then(pl.lit(DataSource.CSV_ONLY.value))
             .otherwise(pl.lit(DataSource.JSON_ONLY.value)),
         },
         DeduplicationStrategy.MERGE_ALL: {
             "coalesce_func": apply_merge_coalescing,
-            "source_logic": pl.when(
-                pl.col(JSONSourceField.JSON_OFFICIAL_TITLE.value).is_not_null()
-                & pl.col(HarmonizedFieldName.TITLE.value).is_not_null()
-            )
+            "source_logic": pl.when(has_json & has_csv)
             .then(pl.lit(DataSource.MERGED.value))
-            .when(pl.col(JSONSourceField.JSON_OFFICIAL_TITLE.value).is_not_null())
+            .when(has_json)
             .then(pl.lit(DataSource.JSON_ONLY.value))
             .otherwise(pl.lit(DataSource.CSV_ONLY.value)),
         },
@@ -195,13 +227,22 @@ def harmonize_data(
     """
     logger.info(f"Harmonizing data with {strategy.value} strategy")
 
-    overlap_ids = overlap_stats.get("overlap", set())
-    json_only_ids = overlap_stats.get("json_only", set())
-    csv_only_ids = overlap_stats.get("csv_only", set())
+    if not csv_path.is_file():
+        raise FileNotFoundError(f"CSV file not found: {csv_path}")
+    if not json_dir.is_dir():
+        raise FileNotFoundError(f"JSON directory not found: {json_dir}")
 
-    # Prepare data
-    json_df = prepare_json_df(json_dir, overlap_ids | json_only_ids)
-    csv_df = prepare_csv_df(pl.scan_csv(csv_path), overlap_ids | csv_only_ids)
+    overlap_ids, csv_only_ids, json_only_ids = _extract_required_overlap_sets(
+        overlap_stats
+    )
+
+    # Prepare data and attach source presence flags before full outer join
+    json_df = prepare_json_df(json_dir, overlap_ids | json_only_ids).with_columns(
+        pl.lit(True).alias(_HAS_JSON_COL)
+    )
+    csv_df = prepare_csv_df(
+        pl.scan_csv(csv_path), overlap_ids | csv_only_ids
+    ).with_columns(pl.lit(True).alias(_HAS_CSV_COL))
 
     logger.debug(f"Prepared {len(csv_df)} CSV records and {len(json_df)} JSON records")
 

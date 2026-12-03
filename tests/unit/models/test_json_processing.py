@@ -362,26 +362,27 @@ class TestJSONModels:
         assert record.phases == expected_phases
 
 
-class TestRealJSONFiles:
-    """Test with actual JSON files from the dataset."""
+class TestCommittedJSONFixtures:
+    """Validate deterministic committed ClinicalTrials.gov v2 JSON fixtures."""
 
-    def test_real_json_file_validation(self) -> None:
-        """Test validation with real JSON files."""
-        test_files = ["NCT00000102.json", "NCT00001500.json", "NCT00000122.json"]
+    def test_committed_json_fixture_validation(self) -> None:
+        """Every committed JSON fixture must validate and flatten cleanly."""
+        fixtures_dir = Path(__file__).resolve().parents[2] / "fixtures" / "studies"
+        fixture_files = sorted(fixtures_dir.glob("NCT*.json"))
+        assert len(fixture_files) >= 2, (
+            f"Expected at least 2 committed JSON study fixtures in {fixtures_dir}"
+        )
 
-        for filename in test_files:
-            file_path = Path("data/studies") / filename
-            if file_path.exists():
-                with open(file_path) as f:
-                    data = json.load(f)
+        validated_ids: list[str] = []
+        for file_path in fixture_files:
+            data = json.loads(file_path.read_text(encoding="utf-8"))
+            record = ClinicalTrialJSONRecord(**data)
 
-                # Should validate without errors
-                record = ClinicalTrialJSONRecord(**data)
+            assert record.nct_id == file_path.stem
+            assert record.nct_id.startswith("NCT")
 
-                # Basic sanity checks
-                assert record.nct_id is not None
-                assert record.nct_id.startswith("NCT")
+            flattened = _flatten_json_record(record.nct_id, record)
+            assert flattened["json_nct_id"] == record.nct_id
+            validated_ids.append(record.nct_id)
 
-                # Should be able to flatten
-                flattened = _flatten_json_record(record.nct_id, record)
-                assert flattened["json_nct_id"] == record.nct_id
+        assert validated_ids == ["NCT00000102", "NCT00001500"]

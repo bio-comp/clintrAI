@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 
 from clintrai.analytics.marts import export_analytics_marts
+from clintrai.config import settings
+from clintrai.logging import configure_logging
 
 
 def parse_args() -> argparse.Namespace:
@@ -35,6 +37,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    configure_logging(settings.logging)
     args = parse_args()
     result = export_analytics_marts(
         canonical_dir=args.canonical_dir,

@@ -30,16 +30,24 @@ transports remain during this migration; new first-party HTTP clients use `httpx
 
 ## Local Git hooks
 
-Install pre-commit (fast staged Ruff + verification-integrity checks) and pre-push
-(full locked local qualification) hooks using either `prek` or `pre-commit`:
+Activate the repository-tracked `.githooks/` dispatchers (`pre-commit` for fast staged Ruff
+and verification-integrity checks; `pre-push` for exact outgoing-ref validation, skip-control
+rejection, and full locked local qualification via `prek 0.5.10`):
 
 ```bash
-prek install --hook-type pre-commit --hook-type pre-push
-# or: uv run --locked pre-commit install --hook-type pre-commit --hook-type pre-push
+sh scripts/install_hooks.sh
+# In a linked worktree without extensions.worktreeConfig, inspect core.hooksPath first
+# or pass --local explicitly if setting hooks for the shared repository.
 ```
 
+`.githooks/pre-push` validates Git's stdin ref lines, enforces single-ref current-branch
+exact-HEAD pushes, rejects `SKIP`/`PREK_SKIP`, non-HEAD refs, tags, deletions, multi-ref,
+and non-fast-forward pushes, and delegates to `prek run --stage pre-push --all-files`
+(`scripts/check_before_push.py` + `scripts/check_pytest_gate.py` + `scripts/verify_wheel.py`).
+
 GitHub Actions (`.github/workflows/ci.yml`) independently executes the full locked
-verification suite and optional-profile check on pushes and pull requests.
+verification suite (`scripts/verify.sh`) and isolated optional-profile functional checks
+(`scripts/verify_optional_profiles.py`) on pushes and pull requests.
 
 ## Dependency profiles
 

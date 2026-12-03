@@ -11,12 +11,13 @@ from clintrai.api.exceptions import (
     ValidationError,
 )
 from clintrai.api.hybrid_client import HybridHTTPClient, create_hybrid_client
-from clintrai.api.protocols import HTTPClientProtocol
+from clintrai.api.protocols import HTTPClientProtocol, HTTPResponseProtocol
 
 __all__ = [
     # Exceptions
     "ClinicalTrialsAPIError",
     "HTTPClientProtocol",
+    "HTTPResponseProtocol",
     # Client
     "HybridHTTPClient",
     "NetworkError",

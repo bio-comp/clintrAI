@@ -14,11 +14,78 @@ from clintrai.models.json_models import ClinicalTrialJSONRecord
 from clintrai.models.types import CSVFieldName, HarmonizedFieldName, JSONSourceField
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
 # Type aliases for better readability
 type NCTIdSet = set[str]
 type JSONRecord = dict[str, Any]
+type PolarsSchema = dict[str, pl.DataType | type[pl.DataType]]
+
+CSV_PREPARED_SCHEMA: PolarsSchema = {
+    HarmonizedFieldName.NCT_ID.value: pl.Utf8,
+    HarmonizedFieldName.TITLE.value: pl.Utf8,
+    HarmonizedFieldName.STUDY_URL.value: pl.Utf8,
+    HarmonizedFieldName.ACRONYM.value: pl.Utf8,
+    HarmonizedFieldName.OVERALL_STATUS.value: pl.Utf8,
+    HarmonizedFieldName.HAS_RESULTS.value: pl.Boolean,
+    HarmonizedFieldName.STUDY_TYPE.value: pl.Utf8,
+    HarmonizedFieldName.BRIEF_SUMMARY.value: pl.Utf8,
+    HarmonizedFieldName.CONDITIONS.value: pl.List(pl.Utf8),
+    HarmonizedFieldName.INTERVENTIONS.value: pl.List(pl.Utf8),
+    HarmonizedFieldName.LEAD_SPONSOR.value: pl.Utf8,
+    HarmonizedFieldName.COLLABORATORS.value: pl.List(pl.Utf8),
+    HarmonizedFieldName.SEX.value: pl.Utf8,
+    HarmonizedFieldName.MINIMUM_AGE.value: pl.Utf8,
+    HarmonizedFieldName.STUDY_PHASE.value: pl.Utf8,
+    HarmonizedFieldName.ENROLLMENT.value: pl.Int64,
+    HarmonizedFieldName.START_DATE.value: pl.Date,
+    HarmonizedFieldName.PRIMARY_COMPLETION_DATE.value: pl.Date,
+    HarmonizedFieldName.COMPLETION_DATE.value: pl.Date,
+    HarmonizedFieldName.FIRST_POSTED.value: pl.Date,
+    HarmonizedFieldName.LAST_UPDATE_POSTED.value: pl.Date,
+    HarmonizedFieldName.DOCUMENT_URLS.value: pl.List(pl.Utf8),
+    HarmonizedFieldName.LOCATIONS.value: pl.List(pl.Utf8),
+}
+
+JSON_PREPARED_SCHEMA: PolarsSchema = {
+    JSONSourceField.JSON_NCT_ID.value: pl.Utf8,
+    JSONSourceField.JSON_OFFICIAL_TITLE.value: pl.Utf8,
+    JSONSourceField.JSON_BRIEF_TITLE.value: pl.Utf8,
+    JSONSourceField.JSON_ACRONYM.value: pl.Utf8,
+    JSONSourceField.JSON_OVERALL_STATUS.value: pl.Utf8,
+    JSONSourceField.JSON_STUDY_TYPE.value: pl.Utf8,
+    JSONSourceField.JSON_PHASES.value: pl.List(pl.Utf8),
+    JSONSourceField.JSON_HAS_RESULTS.value: pl.Boolean,
+    JSONSourceField.JSON_BRIEF_SUMMARY.value: pl.Utf8,
+    JSONSourceField.JSON_DETAILED_DESCRIPTION.value: pl.Utf8,
+    JSONSourceField.JSON_CONDITIONS.value: pl.List(pl.Utf8),
+    JSONSourceField.JSON_INTERVENTIONS.value: pl.List(pl.Utf8),
+    JSONSourceField.JSON_CONDITION_MESHES.value: pl.List(pl.Utf8),
+    JSONSourceField.JSON_SEX.value: pl.Utf8,
+    JSONSourceField.JSON_MINIMUM_AGE.value: pl.Utf8,
+    JSONSourceField.JSON_MAXIMUM_AGE.value: pl.Utf8,
+    JSONSourceField.JSON_HEALTHY_VOLUNTEERS.value: pl.Boolean,
+    JSONSourceField.JSON_ENROLLMENT.value: pl.Int64,
+    JSONSourceField.JSON_START_DATE.value: pl.Utf8,
+    JSONSourceField.JSON_COMPLETION_DATE.value: pl.Utf8,
+    JSONSourceField.JSON_DOCUMENT_FILES.value: pl.List(pl.Utf8),
+}
+
+
+def _ensure_schema_columns(
+    df: pl.DataFrame,
+    schema: Mapping[str, pl.DataType | type[pl.DataType]],
+) -> pl.DataFrame:
+    """Ensure all expected columns exist with compatible Polars dtypes."""
+    missing_exprs = [
+        pl.lit(None, dtype=dtype).alias(col_name)
+        for col_name, dtype in schema.items()
+        if col_name not in df.columns
+    ]
+    if missing_exprs:
+        df = df.with_columns(missing_exprs)
+    return df
 
 
 def prepare_csv_df(csv_lf: pl.LazyFrame, nct_ids: NCTIdSet) -> pl.DataFrame:
@@ -33,19 +100,17 @@ def prepare_csv_df(csv_lf: pl.LazyFrame, nct_ids: NCTIdSet) -> pl.DataFrame:
         Standardized DataFrame with harmonized columns
     """
     if not nct_ids:
-        # Return empty DF with just the key column for join
-        return pl.DataFrame(
-            {HarmonizedFieldName.NCT_ID.value: []},
-            schema={HarmonizedFieldName.NCT_ID.value: pl.Utf8},
-        )
+        return pl.DataFrame(schema=CSV_PREPARED_SCHEMA)
 
     # Filter and collect CSV data
     csv_df = csv_lf.filter(
         pl.col(CSVFieldName.NCT_NUMBER.value).is_in(list(nct_ids))
     ).collect()
+    if len(csv_df) == 0:
+        return pl.DataFrame(schema=CSV_PREPARED_SCHEMA)
 
-    # Standardize columns and types
-    return _standardize_csv_columns(csv_df)
+    # Standardize columns and types, ensuring absent optional columns are typed nulls
+    return _ensure_schema_columns(_standardize_csv_columns(csv_df), CSV_PREPARED_SCHEMA)
 
 
 def prepare_json_df(json_dir: Path, nct_ids: NCTIdSet) -> pl.DataFrame:
@@ -60,20 +125,13 @@ def prepare_json_df(json_dir: Path, nct_ids: NCTIdSet) -> pl.DataFrame:
         DataFrame with flattened JSON data
     """
     if not nct_ids:
-        # Return empty DF with just the key column for join
-        return pl.DataFrame(
-            {JSONSourceField.JSON_NCT_ID.value: []},
-            schema={JSONSourceField.JSON_NCT_ID.value: pl.Utf8},
-        )
+        return pl.DataFrame(schema=JSON_PREPARED_SCHEMA)
 
     json_records = _load_and_flatten_json_records(json_dir, nct_ids)
     if not json_records:
-        return pl.DataFrame(
-            {JSONSourceField.JSON_NCT_ID.value: []},
-            schema={JSONSourceField.JSON_NCT_ID.value: pl.Utf8},
-        )
+        return pl.DataFrame(schema=JSON_PREPARED_SCHEMA)
 
-    return pl.DataFrame(json_records)
+    return pl.DataFrame(json_records, schema=JSON_PREPARED_SCHEMA)
 
 
 def _standardize_csv_columns(csv_df: pl.DataFrame) -> pl.DataFrame:
@@ -151,6 +209,7 @@ def _standardize_csv_columns(csv_df: pl.DataFrame) -> pl.DataFrame:
         *(
             [
                 pl.col(HarmonizedFieldName.HAS_RESULTS.value)
+                .cast(pl.Utf8)
                 .str.to_lowercase()
                 .is_in(["yes", "true", "1"])
             ]

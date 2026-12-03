@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Fail-closed launcher for fast staged-file pre-commit quality checks.
+set -euo pipefail
+
+if ! command -v prek >/dev/null 2>&1; then
+  echo "pre-commit: rejected: prek executable not found (expected 0.5.10)" >&2
+  exit 1
+fi
+prek_version_output="$(prek --version)"
+if [[ "${prek_version_output}" != *"0.5.10"* ]]; then
+  echo "pre-commit: rejected: prek version mismatch (expected 0.5.10): ${prek_version_output}" >&2
+  exit 1
+fi
+
+if ! command -v uv >/dev/null 2>&1; then
+  echo "pre-commit: rejected: uv executable not found (expected 0.8.4)" >&2
+  exit 1
+fi
+uv_version_output="$(uv --version)"
+if [[ "${uv_version_output}" != *"0.8.4"* ]]; then
+  echo "pre-commit: rejected: uv version mismatch (expected 0.8.4): ${uv_version_output}" >&2
+  exit 1
+fi
+
+exec prek run --stage pre-commit

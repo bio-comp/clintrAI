@@ -32,6 +32,44 @@ class NLPFeatures(TypedDict):
     named_entities: list[tuple[str, str]]
 
 
+class _PolarsNLPFeatures(TypedDict):
+    """Parquet-safe native Polars struct representation for a single study text."""
+
+    token_count: int
+    unique_tokens: int
+    lexical_diversity: float
+    entity_count: int
+    top_words: list[dict[str, str | int]]
+    named_entities: list[dict[str, str]]
+
+
+TOP_WORD_STRUCT_DTYPE = pl.Struct(
+    [pl.Field("word", pl.String), pl.Field("count", pl.Int64)]
+)
+NAMED_ENTITY_STRUCT_DTYPE = pl.Struct(
+    [pl.Field("text", pl.String), pl.Field("label", pl.String)]
+)
+NLP_FEATURES_STRUCT_DTYPE = pl.Struct(
+    [
+        pl.Field("token_count", pl.Int64),
+        pl.Field("unique_tokens", pl.Int64),
+        pl.Field("lexical_diversity", pl.Float64),
+        pl.Field("entity_count", pl.Int64),
+        pl.Field("top_words", pl.List(TOP_WORD_STRUCT_DTYPE)),
+        pl.Field("named_entities", pl.List(NAMED_ENTITY_STRUCT_DTYPE)),
+    ]
+)
+NLP_OUTPUT_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
+    "nct_id": pl.String,
+    "token_count": pl.Int64,
+    "unique_tokens": pl.Int64,
+    "lexical_diversity": pl.Float64,
+    "entity_count": pl.Int64,
+    "top_words": pl.List(TOP_WORD_STRUCT_DTYPE),
+    "named_entities": pl.List(NAMED_ENTITY_STRUCT_DTYPE),
+}
+
+
 class NLPAggregateStats(TypedDict, total=False):
     """Aggregate statistics across combined NLP shard outputs."""
 
@@ -171,6 +209,8 @@ def process_shard(
 
     # Load shard data
     df = pl.read_parquet(shard_path)
+    if len(df) == 0:
+        return pl.DataFrame(schema=NLP_OUTPUT_SCHEMA)
 
     # Combine text columns into a single column
     text_exprs = [pl.col(c).fill_null("").cast(pl.Utf8) for c in text_columns]
@@ -178,37 +218,41 @@ def process_shard(
         pl.concat_str(text_exprs, separator=" ").alias("combined_text")
     )
 
-    # Process each text using map_elements for complex NLP operations
-    def process_text(text: str | None) -> NLPFeatures:
-        """Process a single text entry."""
+    # Convert extracted features into native Parquet-serializable Polars structs
+    def process_text(text: str | None) -> _PolarsNLPFeatures:
+        """Process a single text entry into native Polars-typed struct values."""
         if text and text.strip():
-            return extract_nlp_features(text, nlp_model, stop_words)
-        # Return empty features without nct_id (will be added later)
+            extracted = extract_nlp_features(text, nlp_model, stop_words)
+            return {
+                "token_count": extracted["token_count"],
+                "unique_tokens": extracted["unique_tokens"],
+                "lexical_diversity": extracted["lexical_diversity"],
+                "entity_count": extracted["entity_count"],
+                "top_words": [
+                    {"word": word, "count": count}
+                    for word, count in extracted["top_words"].items()
+                ],
+                "named_entities": [
+                    {"text": ent_text, "label": label}
+                    for ent_text, label in extracted["named_entities"]
+                ],
+            }
         return {
             "token_count": 0,
             "unique_tokens": 0,
             "lexical_diversity": 0.0,
             "entity_count": 0,
-            "top_words": {},
+            "top_words": [],
             "named_entities": [],
         }
 
     # Apply NLP processing to combined text
     features_df = df.select(
-        pl.col("nct_id"),
+        pl.col("nct_id").cast(pl.String),
         pl.col("combined_text")
         .map_elements(
             process_text,
-            return_dtype=pl.Struct(
-                [
-                    pl.Field("token_count", pl.Int64),
-                    pl.Field("unique_tokens", pl.Int64),
-                    pl.Field("lexical_diversity", pl.Float64),
-                    pl.Field("entity_count", pl.Int64),
-                    pl.Field("top_words", pl.Object),
-                    pl.Field("named_entities", pl.Object),
-                ]
-            ),
+            return_dtype=NLP_FEATURES_STRUCT_DTYPE,
         )
         .alias("features"),
     ).unnest("features")
@@ -247,16 +291,7 @@ def combine_nlp_results(
     if nlp_dataframes:
         combined_df = pl.concat(nlp_dataframes)
     else:
-        # Create empty dataframe with expected schema
-        combined_df = pl.DataFrame(
-            schema={
-                "nct_id": pl.String,
-                "token_count": pl.Int64,
-                "unique_tokens": pl.Int64,
-                "lexical_diversity": pl.Float64,
-                "entity_count": pl.Int64,
-            }
-        )
+        combined_df = pl.DataFrame(schema=NLP_OUTPUT_SCHEMA)
 
     # Calculate aggregate statistics
     stats: NLPAggregateStats = {

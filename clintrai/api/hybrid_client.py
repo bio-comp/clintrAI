@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self, cast
+from typing import TYPE_CHECKING, Self
 
 from curl_cffi import CurlError
 from curl_cffi.requests import AsyncSession, BrowserTypeLiteral
@@ -28,6 +28,8 @@ from clintrai.api.exceptions import (
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from types import TracebackType
+
+    from clintrai.api.protocols import HTTPResponseProtocol
 
 
 class HybridHTTPClient:
@@ -100,12 +102,11 @@ class HybridHTTPClient:
         self,
         response: httpx.Response | CffiResponse,
         full_url: str,
-    ) -> httpx.Response:
+    ) -> HTTPResponseProtocol:
         """Map non-200 HTTP responses to domain exceptions."""
         status_code = response.status_code
         if status_code == 200:
-            # curl_cffi Response provides the httpx.Response surface consumed by API callers.
-            return cast("httpx.Response", response)
+            return response
         if status_code == 404:
             raise NotFoundError(
                 f"Resource not found: {full_url}",
@@ -149,7 +150,7 @@ class HybridHTTPClient:
     ) -> TimeoutError | NetworkError:
         """Convert curl_cffi transport errors into domain exceptions."""
         error_msg = str(exc).lower()
-        if "timeout" in error_msg:
+        if "timeout" in error_msg or "timed out" in error_msg:
             return TimeoutError(f"Request timed out after {request_timeout}s")
         if "connect" in error_msg or "resolve" in error_msg:
             return NetworkError(f"Network connection failed: {exc}")
@@ -169,7 +170,7 @@ class HybridHTTPClient:
         params: Mapping[str, str | int | float | bool | None] | None = None,
         headers: Mapping[str, str] | None = None,
         timeout: float | None = None,
-    ) -> httpx.Response:
+    ) -> HTTPResponseProtocol:
         """Make GET request with automatic client selection.
 
         Args:
@@ -179,7 +180,7 @@ class HybridHTTPClient:
             timeout: Request timeout (overrides default)
 
         Returns:
-            httpx.Response-compatible object
+            HTTPResponseProtocol-compliant response (httpx.Response or curl_cffi.requests.Response)
 
         Raises:
             ClinicalTrialsAPIError: For API-related errors

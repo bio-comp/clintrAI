@@ -34,8 +34,10 @@ hybrid retrieval provenance fields.
 - **HTTP:** Use `httpx2` for new first-party HTTP clients. Existing `httpx` /
   `curl-cffi` transports are preserved until a separately scoped migration.
 - **Structured diagnostics:** Configure local-only redacted Loguru events via
-  `clintrai.logging.configure_logging`; never emit raw credentials or enable
-  external telemetry export without explicit authorization.
+  `clintrai.logging.configure_logging` at owned execution entrypoints (never at
+  import time, preserving unrelated consumer handlers). Never emit raw
+  credentials in URLs, messages, templates, structured fields, or tracebacks,
+  and never enable external telemetry export without explicit authorization.
 - **Testing & verification integrity:**
   - `.verification-integrity.yaml` is enforced by
     `scripts/check_verification_integrity.py`.
@@ -43,29 +45,16 @@ hybrid retrieval provenance fields.
     stubs. Replace only permitted infrastructure seams (HTTP transport,
     environment variables, model loaders when inference is not under test).
   - Include deterministic, pinned-seed randomized (`pytest-randomly`), branch
-    coverage (`>= 75%`), Hypothesis invariant tests where applicable, and
-    intact/corrupted or valid/invalid boundary controls.
+    coverage (`>= 75%` combined), nonvacuous selection/JUnit validation
+    (`scripts/check_pytest_gate.py`), Hypothesis invariant tests where
+    applicable, and intact/corrupted or valid/invalid boundary controls.
 
 ## Local-first qualification before push
 
-Run local checks before any push (and keep independent GitHub Actions CI in
-`.github/workflows/ci.yml`):
-
-```bash
-uv lock --check
-uv sync --locked
-uv run --locked ruff check --no-fix .
-uv run --locked ruff format --check .
-uv run --locked python scripts/check_verification_integrity.py
-uv run --locked mypy --no-incremental
-uv run --locked --all-extras mypy --no-incremental
-uv sync --locked
-uv run --locked pytest -p no:randomly --cov=clintrai --cov-branch --cov-report=term-missing
-uv run --locked pytest --randomly-seed=20261202
-uv build
-uv run --locked python scripts/verify_wheel.py
-```
-
-Or run `python3 scripts/check_before_push.py` on a clean `HEAD` (wired via
-`.pre-commit-config.yaml` `pre-push` stage). Never weaken checks, lower
-coverage, or bypass gates to manufacture green results.
+Activate tracked `.githooks/` via `sh scripts/install_hooks.sh` (requires pinned
+`prek 0.5.10` and `uv 0.8.4`). `.githooks/pre-push` validates exact outgoing
+refs, rejects `SKIP`/`PREK_SKIP`, and executes `scripts/check_before_push.py`.
+Or run `sh scripts/verify.sh` directly. Keep independent GitHub Actions CI in
+`.github/workflows/ci.yml` aligned with local gates and optional-profile
+qualification (`scripts/verify_optional_profiles.py`). Never weaken checks,
+lower coverage, or bypass gates to manufacture green results.

@@ -126,8 +126,13 @@ def apply_json_priority_coalescing(df: pl.DataFrame) -> pl.DataFrame:
                 HarmonizedFieldName.ENROLLMENT.value,
                 HarmonizedFieldName.ENROLLMENT.value,
             ),
-            pl.col(JSONSourceField.JSON_HAS_RESULTS.value).alias(
-                HarmonizedFieldName.HAS_RESULTS.value
+            _create_coalesce_expression(
+                JSONSourceField.JSON_HAS_RESULTS.value,
+                HarmonizedFieldName.HAS_RESULTS.value,
+                HarmonizedFieldName.HAS_RESULTS.value,
+            ),
+            pl.col(JSONSourceField.JSON_DOCUMENT_FILES.value).alias(
+                HarmonizedFieldName.DOCUMENT_FILES.value
             ),
         ]
     )
@@ -196,8 +201,13 @@ def apply_csv_priority_coalescing(df: pl.DataFrame) -> pl.DataFrame:
                 JSONSourceField.JSON_ENROLLMENT.value,
                 HarmonizedFieldName.ENROLLMENT.value,
             ),
-            pl.col(JSONSourceField.JSON_HAS_RESULTS.value).alias(
-                HarmonizedFieldName.HAS_RESULTS.value
+            _create_coalesce_expression(
+                HarmonizedFieldName.HAS_RESULTS.value,
+                JSONSourceField.JSON_HAS_RESULTS.value,
+                HarmonizedFieldName.HAS_RESULTS.value,
+            ),
+            pl.col(JSONSourceField.JSON_DOCUMENT_FILES.value).alias(
+                HarmonizedFieldName.DOCUMENT_FILES.value
             ),
         ]
     )
@@ -293,8 +303,13 @@ def apply_merge_coalescing(df: pl.DataFrame) -> pl.DataFrame:
                 HarmonizedFieldName.ENROLLMENT.value, "csv_enrollment"
             ),
             # Results availability
-            pl.col(JSONSourceField.JSON_HAS_RESULTS.value).alias(
-                HarmonizedFieldName.HAS_RESULTS.value
+            _create_coalesce_expression(
+                JSONSourceField.JSON_HAS_RESULTS.value,
+                HarmonizedFieldName.HAS_RESULTS.value,
+                HarmonizedFieldName.HAS_RESULTS.value,
+            ),
+            pl.col(JSONSourceField.JSON_DOCUMENT_FILES.value).alias(
+                HarmonizedFieldName.DOCUMENT_FILES.value
             ),
         ]
     )

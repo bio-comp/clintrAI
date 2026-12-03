@@ -52,6 +52,21 @@ if TYPE_CHECKING:
             "VI001",
             "hybrid-retrieval",
         ),
+        (
+            'from unittest.mock import patch\nwith patch("clintrai.analytics.hybrid_retrieve"):\n    pass\n',
+            "VI001",
+            "hybrid-retrieval",
+        ),
+        (
+            'from unittest.mock import patch\nwith patch("clintrai.analytics.export_analytics_marts"):\n    pass\n',
+            "VI001",
+            "analytics-marts",
+        ),
+        (
+            'from unittest.mock import patch\nwith patch("clintrai.processing.process_document_downloads"):\n    pass\n',
+            "VI001",
+            "document-provenance",
+        ),
     ],
     ids=[
         "positional-patch",
@@ -60,6 +75,9 @@ if TYPE_CHECKING:
         "reimported-alias",
         "direct-assignment",
         "spy-return-value-override",
+        "public-reexport-hybrid-retrieve",
+        "public-reexport-export-analytics-marts",
+        "public-reexport-process-document-downloads",
     ],
 )
 def test_prohibited_replacements_are_rejected(
@@ -132,6 +150,31 @@ def test_dynamic(mocker: object, target_name: str) -> None:
     assert len(errors) == 1
     assert errors[0].code == "VI001"
     assert errors[0].surface_id == "hybrid-retrieval"
+
+
+def test_forwarding_helper_follows_actual_target_parameter_position_and_keyword() -> (
+    None
+):
+    """Helpers whose protected target is a non-first or keyword parameter must be caught."""
+    policy = load_policy()
+    snippet = """
+def patch_with_label(mocker: object, label: str, target: str) -> None:
+    mocker.patch(target, return_value=None)
+
+def test_helper_positions(mocker: object, dynamic_target: str) -> None:
+    patch_with_label(mocker, "benign-first-string", "clintrai.analytics.retrieval.hybrid_retrieve")
+    patch_with_label(mocker, label="benign", target="clintrai.analytics.hybrid_retrieve")
+    patch_with_label(mocker, "benign-first-string", dynamic_target)
+    patch_with_label(mocker, "benign-first-string", "clintrai.processing.documents.create_httpx_client")
+"""
+    findings = check_source(snippet, path="tests/unit/test_helper.py", policy=policy)
+    errors = [f for f in findings if f.severity == "ERROR"]
+    warnings = [f for f in findings if f.severity == "WARNING"]
+
+    assert len(errors) == 2
+    assert all(e.code == "VI001" and e.surface_id == "hybrid-retrieval" for e in errors)
+    assert len(warnings) == 1
+    assert warnings[0].code == "VI102"
 
 
 @pytest.mark.parametrize(

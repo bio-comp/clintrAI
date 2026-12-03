@@ -1,9 +1,26 @@
 """Protocol definitions for dependency injection."""
 
-from collections.abc import Mapping
-from typing import Protocol
+from __future__ import annotations
 
-import httpx
+from typing import TYPE_CHECKING, Any, Protocol
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+
+class HTTPResponseProtocol(Protocol):
+    """Minimal response interface shared by httpx and curl_cffi responses."""
+
+    status_code: int
+
+    @property
+    def text(self) -> str:
+        """Decoded response body text."""
+        ...
+
+    def json(self) -> Any:
+        """Parse response body as JSON."""
+        ...
 
 
 class HTTPClientProtocol(Protocol):
@@ -16,7 +33,7 @@ class HTTPClientProtocol(Protocol):
         params: Mapping[str, str | int | float | bool | None] | None = None,
         headers: Mapping[str, str] | None = None,
         timeout: float | None = None,
-    ) -> httpx.Response:
+    ) -> HTTPResponseProtocol:
         """Make GET request."""
         ...
 

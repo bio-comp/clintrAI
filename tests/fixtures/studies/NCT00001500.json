@@ -1,0 +1,27 @@
+{
+  "protocolSection": {
+    "identificationModule": {
+      "nctId": "NCT00001500",
+      "briefTitle": "Natural History Study of Rare Metabolic Disorders"
+    },
+    "statusModule": {
+      "overallStatus": "COMPLETED"
+    },
+    "designModule": {
+      "studyType": "OBSERVATIONAL",
+      "phases": [
+        "NA"
+      ],
+      "enrollmentInfo": {
+        "count": 120,
+        "type": "ACTUAL"
+      }
+    },
+    "conditionsModule": {
+      "conditions": [
+        "Metabolic Diseases"
+      ]
+    }
+  },
+  "hasResults": true
+}

@@ -71,6 +71,9 @@ protected_surfaces:
       - "clintrai.processing.documents.save_source_snapshot_metadata"
       - "clintrai.processing.documents.save_document_metadata"
       - "clintrai.processing.documents.process_document_downloads"
+    aliases:
+      - "clintrai.processing.process_document_downloads"
+      - "clintrai.metaflow.clinical_trials_flow.process_document_downloads"
     replacement: forbidden
     spy: allowed
 
@@ -90,6 +93,10 @@ protected_surfaces:
       - "clintrai.metaflow.harmonization.prepare_csv_df"
       - "clintrai.metaflow.harmonization.prepare_json_df"
       - "clintrai.metaflow.harmonization.finalize_and_enforce_schema"
+      - "clintrai.metaflow.harmonization.apply_json_priority_coalescing"
+      - "clintrai.metaflow.harmonization.apply_csv_priority_coalescing"
+      - "clintrai.metaflow.harmonization.apply_merge_coalescing"
+      - "clintrai.metaflow.clinical_trials_flow.harmonize_data"
     replacement: forbidden
     spy: allowed
 
@@ -102,6 +109,8 @@ protected_surfaces:
       - "clintrai.analytics.retrieval._lexical_score"
       - "clintrai.analytics.retrieval._semantic_score"
       - "clintrai.analytics.retrieval._cosine_similarity"
+    aliases:
+      - "clintrai.analytics.hybrid_retrieve"
     replacement: forbidden
     spy: allowed
 
@@ -110,6 +119,9 @@ protected_surfaces:
       DuckDB mart export and lineage/benchmark persistence must genuinely execute.
     targets:
       - "clintrai.analytics.marts.export_analytics_marts"
+    aliases:
+      - "clintrai.analytics.export_analytics_marts"
+      - "scripts.export_analytics_marts.export_analytics_marts"
     replacement: forbidden
     spy: allowed
 

@@ -23,6 +23,7 @@ from metaflow import (
 )
 
 from clintrai.config import settings
+from clintrai.logging import configure_logging
 from clintrai.metaflow.embeddings import generate_embeddings
 from clintrai.metaflow.harmonization import (
     ShardMetadata,
@@ -78,6 +79,7 @@ class ClinicalTrialsFlow(FlowSpec):  # type: ignore[misc]
     @step
     def start(self) -> None:
         """Initialize the flow and validate input data sources."""
+        configure_logging(settings.logging)
         logger.info(f"Starting Clinical Trials Pipeline - {datetime.now()}")
         logger.info(f"Flow ID: {current.run_id}")
 

@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Fail-closed pre-push ref-validation dispatcher for clintrAI.
+#
+# Reads Git's pre-push ref lines from stdin, enforces single-ref current-branch
+# exact-HEAD push semantics, rejects skip-control bypasses, checks pinned
+# toolchain identities, and delegates full local qualification to:
+#
+#   prek run --stage pre-push --all-files
+#
+# Supported push shape:
+#   - exactly one branch update line on stdin;
+#   - checked-out branch (no detached HEAD);
+#   - local_ref == refs/heads/<current_branch>;
+#   - local_oid == clean HEAD (no non-HEAD branch push, no deletion);
+#   - remote_ref == refs/heads/* (no tags or non-branch refs);
+#   - first push (remote_oid all-zero) or fast-forward ancestor of HEAD;
+#   - clean working tree, index, and zero untracked files before and after;
+#   - empty SKIP and PREK_SKIP environment variables.
+
+set -euo pipefail
+
+input="$(cat)"
+# Strip a single trailing newline if present while preserving internal newlines.
+input="${input%$'\n'}"
+
+if [[ -z "${input}" ]]; then
+  echo "pre-push: rejected: empty pre-push ref input" >&2
+  exit 1
+fi
+
+if [[ "${input}" == *$'\n'* ]]; then
+  echo "pre-push: rejected: multi-ref push shapes are unsupported" >&2
+  exit 1
+fi
+
+IFS=' ' read -r local_ref local_oid remote_ref remote_oid extra <<< "${input}"
+if [[ -z "${local_ref:-}" || -z "${local_oid:-}" || -z "${remote_ref:-}" || -z "${remote_oid:-}" || -n "${extra:-}" ]]; then
+  echo "pre-push: rejected: malformed pre-push ref line: ${input}" >&2
+  exit 1
+fi
+
+if [[ -n "${SKIP:-}" ]] || [[ -n "${PREK_SKIP:-}" ]]; then
+  echo "pre-push: rejected: SKIP/PREK_SKIP controls cannot bypass mandatory pre-push qualification" >&2
+  exit 1
+fi
+
+if ! current_branch="$(git symbolic-ref --quiet --short HEAD)"; then
+  echo "pre-push: rejected: detached HEAD push is unsupported; check out the target branch" >&2
+  exit 1
+fi
+
+expected_ref="refs/heads/${current_branch}"
+if [[ "${local_ref}" != "${expected_ref}" ]]; then
+  echo "pre-push: rejected: outgoing local ref ${local_ref} does not match checked-out branch ${expected_ref}" >&2
+  exit 1
+fi
+
+zero_oid="0000000000000000000000000000000000000000"
+if [[ "${local_oid}" == "${zero_oid}" ]]; then
+  echo "pre-push: rejected: branch deletion or zero local object is unsupported" >&2
+  exit 1
+fi
+
+head_oid="$(git rev-parse HEAD)"
+if [[ "${local_oid}" != "${head_oid}" ]]; then
+  echo "pre-push: rejected: outgoing SHA ${local_oid} does not equal checked-out HEAD ${head_oid}" >&2
+  exit 1
+fi
+
+case "${remote_ref}" in
+  refs/heads/*) ;;
+  *)
+    echo "pre-push: rejected: remote ref ${remote_ref} is not a branch (tags and other refs are unsupported)" >&2
+    exit 1
+    ;;
+esac
+
+if [[ "${remote_oid}" != "${zero_oid}" ]]; then
+  if ! git merge-base --is-ancestor "${remote_oid}" "${head_oid}" 2>/dev/null; then
+    echo "pre-push: rejected: update to ${head_oid} is not a fast-forward of remote ${remote_oid}" >&2
+    exit 1
+  fi
+fi
+
+require_clean_worktree() {
+  local phase="$1"
+  if ! git diff --quiet; then
+    echo "pre-push: rejected: working tree has unstaged modifications (${phase})" >&2
+    exit 1
+  fi
+  if ! git diff --cached --quiet; then
+    echo "pre-push: rejected: index has staged uncommitted changes (${phase})" >&2
+    exit 1
+  fi
+  if [[ -n "$(git status --porcelain=v1 -uall)" ]]; then
+    echo "pre-push: rejected: working tree is dirty or has untracked paths (${phase})" >&2
+    exit 1
+  fi
+}
+
+require_clean_worktree "before gate"
+
+if ! command -v prek >/dev/null 2>&1; then
+  echo "pre-push: rejected: prek executable not found (expected 0.5.10)" >&2
+  exit 1
+fi
+prek_version_output="$(prek --version)"
+if [[ "${prek_version_output}" != *"0.5.10"* ]]; then
+  echo "pre-push: rejected: prek version mismatch (expected 0.5.10): ${prek_version_output}" >&2
+  exit 1
+fi
+
+if ! command -v uv >/dev/null 2>&1; then
+  echo "pre-push: rejected: uv executable not found (expected 0.8.4)" >&2
+  exit 1
+fi
+uv_version_output="$(uv --version)"
+if [[ "${uv_version_output}" != *"0.8.4"* ]]; then
+  echo "pre-push: rejected: uv version mismatch (expected 0.8.4): ${uv_version_output}" >&2
+  exit 1
+fi
+
+set +e
+prek run --stage pre-push --all-files
+gate_exit=$?
+set -e
+
+if [[ "${gate_exit}" -ne 0 ]]; then
+  exit "${gate_exit}"
+fi
+
+post_head_oid="$(git rev-parse HEAD)"
+if [[ "${post_head_oid}" != "${head_oid}" ]]; then
+  echo "pre-push: rejected: HEAD changed during qualification (${head_oid} -> ${post_head_oid})" >&2
+  exit 1
+fi
+
+require_clean_worktree "after gate"
+
+if ! git diff --quiet -- uv.lock || ! git diff --cached --quiet -- uv.lock; then
+  echo "pre-push: rejected: uv.lock was modified during qualification" >&2
+  exit 1
+fi
+
+exit 0

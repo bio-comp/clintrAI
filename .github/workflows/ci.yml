@@ -35,16 +35,17 @@ jobs:
       - name: Locked engineering gates and wheel qualification
         run: sh scripts/verify.sh
 
-      - name: Optional orchestration profile import check
+      - name: Isolated optional NLP profile qualification
+        run: |
+          uv sync --locked --no-dev --extra nlp
+          uv run --no-sync python scripts/verify_optional_profiles.py --profile nlp --isolated-check
+
+      - name: Isolated optional ML profile qualification
+        run: |
+          uv sync --locked --no-dev --extra ml
+          uv run --no-sync python scripts/verify_optional_profiles.py --profile ml --isolated-check
+
+      - name: Optional orchestration profile qualification
         run: |
           uv sync --locked --no-dev --extra orchestration
-          uv run --no-sync python -c "
-          import spacy
-          from clintrai.metaflow.clinical_trials_flow import ClinicalTrialsFlow
-          from clintrai.metaflow.nlp_processing import extract_nlp_features
-          from clintrai.metaflow.embeddings import create_empty_embeddings_dataframe
-          feats = extract_nlp_features('EGFR placebo trial', spacy.blank('en'), stop_words={'placebo'})
-          assert feats['token_count'] == 2
-          assert create_empty_embeddings_dataframe().is_empty()
-          assert hasattr(ClinicalTrialsFlow, 'start')
-          "
+          uv run --no-sync python scripts/verify_optional_profiles.py --profile all

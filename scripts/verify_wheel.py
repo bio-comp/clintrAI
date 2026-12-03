@@ -130,12 +130,17 @@ with tempfile.TemporaryDirectory(prefix="clintrai-wheel-run-") as work:
     assert mart_results["trial_fact"]["row_count"] == 1
     assert (marts_out / "mart_lineage_map.json").is_file()
 
-# Local structured logging redaction check (including template field).
+# Local structured logging redaction check (URI, query token, Bearer, template, traceback).
 buf = io.StringIO()
 configure_logging(LoggingSettings(level="INFO", json_output=True), sink=buf)
-logger.info("db=postgresql://u:wheel-secret@localhost:5432/db", event="wheel_ok", password="pw")
+logger.info(
+    "url=https://u:wheel-secret@localhost:5432/db?token=wheel-qtok Authorization: Bearer wheel-jwt",
+    event="wheel_ok",
+    password="wheel-pw",
+)
 raw_log = buf.getvalue()
-assert "wheel-secret" not in raw_log and "pw" not in json.loads(raw_log)["record"]["extra"]["password"]
+for leaked in ("wheel-secret", "wheel-qtok", "wheel-jwt", "wheel-pw"):
+    assert leaked not in raw_log, f"Leaked {leaked}"
 assert json.loads(raw_log)["record"]["extra"]["password"] == REDACTED_VALUE
 assert ProcessingSettings().max_concurrent_downloads == 10
 assert "secret-db" not in repr(DatabaseSettings(password="secret-db"))

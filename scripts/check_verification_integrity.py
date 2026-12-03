@@ -157,13 +157,28 @@ class Finding:
 
 
 @dataclass(frozen=True)
+class _ParamRef:
+    index: int | None
+    name: str
+
+
+@dataclass(frozen=True)
+class _ForwardingHelperSpec:
+    kind: Literal["string", "object"]
+    target_param: _ParamRef | None
+    attr_param: _ParamRef | None = None
+    static_obj: str | None = None
+    static_attr: str | None = None
+
+
+@dataclass(frozen=True)
 class _AnalysisContext:
     path: str
     policy: VerificationIntegrityPolicy
     lookup: Mapping[str, SurfaceMatch]
     inspect_modes: frozenset[str]
     aliases: Mapping[str, str]
-    forwarding_helpers: frozenset[str]
+    forwarding_helpers: Mapping[str, tuple[_ForwardingHelperSpec, ...]]
     helper_patch_sites: frozenset[tuple[int, int]]
     spy_bindings: Mapping[str, tuple[str, int]]
     unknown_severity: Literal["ERROR", "WARNING"] | None
@@ -352,41 +367,130 @@ def _extract_object_target(
     return f"{resolved_obj}.{attr_node.value}", False
 
 
-def _call_forwards_param(call: ast.Call, param_names: set[str]) -> bool:
-    return any(
-        isinstance(arg, ast.Name) and arg.id in param_names for arg in call.args
-    ) or any(
-        isinstance(kw.value, ast.Name) and kw.value.id in param_names
-        for kw in call.keywords
+def _build_param_map(
+    func_node: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> dict[str, _ParamRef]:
+    """Map every parameter name of a helper function to its positional index or kw-only ref."""
+    params: dict[str, _ParamRef] = {}
+    positional = list(func_node.args.posonlyargs) + list(func_node.args.args)
+    for idx, arg in enumerate(positional):
+        params[arg.arg] = _ParamRef(index=idx, name=arg.arg)
+    for arg in func_node.args.kwonlyargs:
+        params[arg.arg] = _ParamRef(index=None, name=arg.arg)
+    return params
+
+
+def _extract_string_helper_spec(
+    sub: ast.Call,
+    params: Mapping[str, _ParamRef],
+) -> _ForwardingHelperSpec | None:
+    target_node: ast.AST | None = sub.args[0] if sub.args else None
+    if target_node is None:
+        for kw in sub.keywords:
+            if kw.arg == "target":
+                target_node = kw.value
+                break
+    if isinstance(target_node, ast.Name) and target_node.id in params:
+        return _ForwardingHelperSpec(kind="string", target_param=params[target_node.id])
+    return None
+
+
+def _extract_object_helper_spec(
+    sub: ast.Call,
+    func_path: str,
+    params: Mapping[str, _ParamRef],
+    aliases: Mapping[str, str],
+) -> _ForwardingHelperSpec | None:
+    obj_node: ast.AST | None = sub.args[0] if len(sub.args) >= 1 else None
+    attr_node: ast.AST | None = sub.args[1] if len(sub.args) >= 2 else None
+    for kw in sub.keywords:
+        if kw.arg == "target" and obj_node is None:
+            obj_node = kw.value
+        elif kw.arg in {"attribute", "name"} and attr_node is None:
+            attr_node = kw.value
+
+    if (
+        isinstance(obj_node, ast.Name)
+        and obj_node.id in params
+        and func_path.endswith(".setattr")
+        and len(sub.args) == 2
+        and not any(kw.arg in {"attribute", "name"} for kw in sub.keywords)
+    ):
+        return _ForwardingHelperSpec(kind="string", target_param=params[obj_node.id])
+
+    obj_param = (
+        params[obj_node.id]
+        if isinstance(obj_node, ast.Name) and obj_node.id in params
+        else None
     )
+    attr_param = (
+        params[attr_node.id]
+        if isinstance(attr_node, ast.Name) and attr_node.id in params
+        else None
+    )
+    if obj_param is None and attr_param is None:
+        return None
+
+    dotted = _dotted_name(obj_node) if obj_param is None and obj_node else ""
+    static_obj = _resolve_qualified_name(dotted, aliases) if dotted else None
+    static_attr = (
+        attr_node.value
+        if attr_param is None
+        and isinstance(attr_node, ast.Constant)
+        and isinstance(attr_node.value, str)
+        else None
+    )
+    return _ForwardingHelperSpec(
+        kind="object",
+        target_param=obj_param,
+        attr_param=attr_param,
+        static_obj=static_obj,
+        static_attr=static_attr,
+    )
+
+
+def _extract_helper_call_spec(
+    sub: ast.Call,
+    func_path: str,
+    raw_func: str,
+    params: Mapping[str, _ParamRef],
+    aliases: Mapping[str, str],
+) -> _ForwardingHelperSpec | None:
+    """Return a parameter-forwarding spec when an inner patch call forwards helper params."""
+    if _is_string_patch_api(func_path, raw_func):
+        return _extract_string_helper_spec(sub, params)
+    if _is_object_patch_api(func_path, raw_func) or raw_func == "setattr":
+        return _extract_object_helper_spec(sub, func_path, params, aliases)
+    return None
 
 
 def _collect_helper_wrappers(
     tree: ast.AST, aliases: Mapping[str, str]
-) -> tuple[frozenset[str], frozenset[tuple[int, int]]]:
-    """Identify local functions and patch sites that forward dynamic targets."""
-    forwarding_helpers: set[str] = set()
+) -> tuple[dict[str, tuple[_ForwardingHelperSpec, ...]], frozenset[tuple[int, int]]]:
+    """Identify local functions and exact parameters that forward patch targets."""
+    forwarding_helpers: dict[str, list[_ForwardingHelperSpec]] = {}
     helper_patch_sites: set[tuple[int, int]] = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         if node.name.startswith("test_"):
             continue
-        param_names = {arg.arg for arg in node.args.args}
-        if not param_names:
+        params = _build_param_map(node)
+        if not params:
             continue
         for sub in ast.walk(node):
             if not isinstance(sub, ast.Call):
                 continue
             raw_func = _dotted_name(sub.func)
             func_path = _resolve_qualified_name(raw_func, aliases)
-            if (
-                _is_string_patch_api(func_path, raw_func)
-                or _is_object_patch_api(func_path, raw_func)
-            ) and _call_forwards_param(sub, param_names):
-                forwarding_helpers.add(node.name)
+            spec = _extract_helper_call_spec(sub, func_path, raw_func, params, aliases)
+            if spec is not None:
+                forwarding_helpers.setdefault(node.name, []).append(spec)
                 helper_patch_sites.add((sub.lineno, sub.col_offset))
-    return frozenset(forwarding_helpers), frozenset(helper_patch_sites)
+    return (
+        {name: tuple(specs) for name, specs in forwarding_helpers.items()},
+        frozenset(helper_patch_sites),
+    )
 
 
 def _collect_spy_bindings(
@@ -526,52 +630,107 @@ def _inspect_candidate_call(
     return None
 
 
-def _inspect_helper_call(node: ast.Call, ctx: _AnalysisContext) -> Finding | None:
-    str_literals = [
-        arg.value
-        for arg in node.args
-        if isinstance(arg, ast.Constant) and isinstance(arg.value, str)
-    ] + [
-        kw.value.value
-        for kw in node.keywords
-        if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str)
-    ]
-    if str_literals:
-        candidate = _resolve_qualified_name(
-            str_literals[0].replace(":", "."), ctx.aliases
-        )
-        return _make_protected_error(
-            ctx,
-            candidate,
-            line=node.lineno,
-            code="VI001",
-            message_prefix="protected surface replaced",
-        )
-    return _make_unknown_finding(
-        ctx,
-        node,
-        code="VI102",
-        message="helper indirection target could not be resolved statically",
-    )
+def _bind_helper_arg(call: ast.Call, param: _ParamRef) -> ast.AST | None:
+    """Resolve the AST expression passed for a helper parameter at a call site."""
+    for kw in call.keywords:
+        if kw.arg == param.name:
+            return kw.value
+    if param.index is not None and param.index < len(call.args):
+        arg_node = call.args[param.index]
+        if not isinstance(arg_node, ast.Starred):
+            return arg_node
+    return None
 
 
-def _inspect_call(node: ast.Call, ctx: _AnalysisContext) -> Finding | None:
+def _resolve_helper_spec_candidate(
+    node: ast.Call,
+    spec: _ForwardingHelperSpec,
+    aliases: Mapping[str, str],
+) -> tuple[str | None, bool]:
+    """Resolve a single forwarding spec at a helper call site."""
+    if spec.kind == "string":
+        if spec.target_param is None:
+            return None, True
+        arg_node = _bind_helper_arg(node, spec.target_param)
+        if isinstance(arg_node, ast.Constant) and isinstance(arg_node.value, str):
+            raw = arg_node.value.replace(":", ".")
+            return _resolve_qualified_name(raw, aliases), False
+        return None, True
+
+    obj_resolved = spec.static_obj
+    if spec.target_param is not None:
+        obj_arg = _bind_helper_arg(node, spec.target_param)
+        if obj_arg is None:
+            return None, True
+        dotted = _dotted_name(obj_arg)
+        if not dotted:
+            return None, True
+        obj_resolved = _resolve_qualified_name(dotted, aliases)
+
+    attr_resolved = spec.static_attr
+    if spec.attr_param is not None:
+        attr_arg = _bind_helper_arg(node, spec.attr_param)
+        if isinstance(attr_arg, ast.Constant) and isinstance(attr_arg.value, str):
+            attr_resolved = attr_arg.value
+        else:
+            return None, True
+
+    if obj_resolved and attr_resolved:
+        return f"{obj_resolved}.{attr_resolved}", False
+    return None, True
+
+
+def _inspect_helper_call(
+    node: ast.Call, raw_func: str, ctx: _AnalysisContext
+) -> list[Finding]:
+    findings: list[Finding] = []
+    for spec in ctx.forwarding_helpers[raw_func]:
+        candidate, is_dynamic = _resolve_helper_spec_candidate(node, spec, ctx.aliases)
+        if is_dynamic:
+            warning = _make_unknown_finding(
+                ctx,
+                node,
+                code="VI102",
+                message="helper indirection target could not be resolved statically",
+            )
+            if warning is not None:
+                findings.append(warning)
+        elif candidate:
+            error = _make_protected_error(
+                ctx,
+                candidate,
+                line=node.lineno,
+                code="VI001",
+                message_prefix="protected surface replaced",
+            )
+            if error is not None:
+                findings.append(error)
+    return findings
+
+
+def _inspect_call(node: ast.Call, ctx: _AnalysisContext) -> list[Finding]:
     raw_func = _dotted_name(node.func)
     if not raw_func:
-        return None
+        return []
     func_path = _resolve_qualified_name(raw_func, ctx.aliases)
     if _is_spy_api(func_path, raw_func):
-        return None
+        return []
 
     if raw_func == "setattr" or func_path == "builtins.setattr":
         candidate, is_dynamic = _extract_object_target(node, ctx.aliases)
-        return _inspect_candidate_call(node, candidate, is_dynamic=is_dynamic, ctx=ctx)
+        finding = _inspect_candidate_call(
+            node, candidate, is_dynamic=is_dynamic, ctx=ctx
+        )
+        return [finding] if finding is not None else []
 
     if _is_object_patch_api(func_path, raw_func):
         if not ({"patch_object", "monkeypatch_setattr"} & ctx.inspect_modes):
-            return None
+            return []
         candidate, is_dynamic = _extract_object_target(node, ctx.aliases)
-        return _inspect_candidate_call(node, candidate, is_dynamic=is_dynamic, ctx=ctx)
+        finding = _inspect_candidate_call(
+            node, candidate, is_dynamic=is_dynamic, ctx=ctx
+        )
+        return [finding] if finding is not None else []
 
     if _is_string_patch_api(func_path, raw_func):
         has_kw_target = any(kw.arg == "target" for kw in node.keywords)
@@ -579,14 +738,17 @@ def _inspect_call(node: ast.Call, ctx: _AnalysisContext) -> Finding | None:
             "keyword_patch_targets" if has_kw_target else "positional_patch_targets"
         )
         if required_mode not in ctx.inspect_modes:
-            return None
+            return []
         candidate, is_dynamic = _extract_string_target(node, ctx.aliases)
-        return _inspect_candidate_call(node, candidate, is_dynamic=is_dynamic, ctx=ctx)
+        finding = _inspect_candidate_call(
+            node, candidate, is_dynamic=is_dynamic, ctx=ctx
+        )
+        return [finding] if finding is not None else []
 
     if raw_func in ctx.forwarding_helpers:
-        return _inspect_helper_call(node, ctx)
+        return _inspect_helper_call(node, raw_func, ctx)
 
-    return None
+    return []
 
 
 def check_source(
@@ -619,9 +781,7 @@ def check_source(
         if isinstance(node, ast.Assign | ast.AnnAssign):
             findings.extend(_inspect_assignment(node, ctx))
         elif isinstance(node, ast.Call):
-            finding = _inspect_call(node, ctx)
-            if finding is not None:
-                findings.append(finding)
+            findings.extend(_inspect_call(node, ctx))
 
     findings.sort(key=lambda item: (item.path, item.line, item.code, item.message))
     return findings

@@ -1,0 +1,82 @@
+{
+  "protocolSection": {
+    "identificationModule": {
+      "nctId": "NCT00000102",
+      "orgStudyIdInfo": {
+        "id": "NCRR-M01RR01070-0506"
+      },
+      "organization": {
+        "fullName": "National Center for Research Resources",
+        "class": "NIH"
+      },
+      "briefTitle": "Congenital Adrenal Hyperplasia: Calcium Channels as Therapeutic Targets",
+      "officialTitle": "Congenital Adrenal Hyperplasia: Calcium Channels as Therapeutic Targets",
+      "acronym": "CAH-CC"
+    },
+    "statusModule": {
+      "overallStatus": "COMPLETED",
+      "startDateStruct": {
+        "date": "1998-01-01",
+        "type": "ACTUAL"
+      },
+      "completionDateStruct": {
+        "date": "2004-06-30",
+        "type": "ACTUAL"
+      }
+    },
+    "descriptionModule": {
+      "briefSummary": "Evaluates nifedipine as an adjunct therapy in congenital adrenal hyperplasia.",
+      "detailedDescription": "Randomized crossover clinical evaluation of calcium channel blockade."
+    },
+    "conditionsModule": {
+      "conditions": [
+        "Congenital Adrenal Hyperplasia"
+      ]
+    },
+    "designModule": {
+      "studyType": "INTERVENTIONAL",
+      "phases": [
+        "PHASE1",
+        "PHASE2"
+      ],
+      "enrollmentInfo": {
+        "count": 24,
+        "type": "ACTUAL"
+      }
+    },
+    "armsInterventionsModule": {
+      "interventions": [
+        {
+          "type": "DRUG",
+          "name": "Nifedipine"
+        }
+      ]
+    },
+    "eligibilityModule": {
+      "sex": "ALL",
+      "minimumAge": "14 Years",
+      "maximumAge": "35 Years",
+      "healthyVolunteers": false
+    }
+  },
+  "derivedSection": {
+    "conditionBrowseModule": {
+      "meshes": [
+        {
+          "id": "D000312",
+          "term": "Adrenal Hyperplasia, Congenital"
+        }
+      ]
+    }
+  },
+  "documentSection": {
+    "largeDocumentModule": {
+      "largeDocs": [
+        {
+          "filename": "Prot_000.pdf"
+        }
+      ]
+    }
+  },
+  "hasResults": false
+}
