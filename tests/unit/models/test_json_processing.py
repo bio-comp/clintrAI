@@ -385,4 +385,4 @@ class TestCommittedJSONFixtures:
             assert flattened["json_nct_id"] == record.nct_id
             validated_ids.append(record.nct_id)
 
-        assert validated_ids == ["NCT00000102", "NCT00001500"]
+        assert validated_ids == ["NCT00000102", "NCT00001500", "NCT99990001"]

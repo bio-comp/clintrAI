@@ -8,11 +8,15 @@ Verifies:
 - Ruff lint (`--no-fix`) and format checks;
 - enforced verification-integrity static policy checker;
 - cold strict mypy in both core and `--all-extras` profiles;
-- deterministic + branch-coverage pytest and seeded randomized pytest with
-  inherited `PYTEST_ADDOPTS` cleared and full selection/JUnit validation via
+- deterministic + branch-coverage pytest and seeded randomized pytest under
+  plugin-isolated execution (`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, inherited
+  selection/plugin overrides cleared, explicit required plugins only) with
+  exact-population JUnit XML and selection-receipt verification via
   `scripts/check_pytest_gate.py`;
 - clean installed-wheel qualification outside the checkout via
   `scripts/verify_wheel.py`;
+- isolated optional-profile functional qualification (`nlp`, `ml`,
+  `orchestration`) via `scripts/verify_optional_profiles.py`;
 - unchanged `HEAD`, clean worktree, and unmutated `uv.lock` after qualification.
 """
 
@@ -25,11 +29,31 @@ import subprocess
 import sys
 import tempfile
 
+RANDOMIZED_SEED = "20261202"
 
-def _clean_env() -> dict[str, str]:
+_STRIPPED_ENV_VARS: tuple[str, ...] = (
+    "PYTEST_ADDOPTS",
+    "PYTEST_PLUGINS",
+    "PYTHONPATH",
+    "PYTHONSTARTUP",
+    "PYTEST_CURRENT_TEST",
+)
+
+_COMMON_PYTEST_PLUGINS: tuple[str, ...] = (
+    "pytest_asyncio.plugin",
+    "pytest_httpx",
+    "hypothesis.extra.pytestplugin",
+    "scripts.pytest_selection_plugin",
+)
+
+
+def _clean_env(*, isolate_pytest_plugins: bool = False) -> dict[str, str]:
     """Return subprocess environment stripped of test-narrowing overrides."""
-    env = dict(os.environ)
-    env.pop("PYTEST_ADDOPTS", None)
+    env = {
+        key: value for key, value in os.environ.items() if key not in _STRIPPED_ENV_VARS
+    }
+    if isolate_pytest_plugins:
+        env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     return env
 
 
@@ -62,6 +86,115 @@ def verify_toolchain() -> None:
     uv_ver = command("uv", "--version")
     if "0.8.4" not in uv_ver:
         raise RuntimeError(f"Unexpected uv version (expected 0.8.4): {uv_ver}")
+
+
+def _pytest_plugin_args(*extra_plugins: str) -> list[str]:
+    args: list[str] = []
+    for plugin in (*_COMMON_PYTEST_PLUGINS, *extra_plugins):
+        args.extend(["-p", plugin])
+    return args
+
+
+def _run_controlled_pytest_and_gate(clean_env: dict[str, str]) -> None:
+    pytest_env = _clean_env(isolate_pytest_plugins=True)
+    with tempfile.TemporaryDirectory(prefix="clintrai-local-gate-") as temp:
+        temp_path = Path(temp)
+        det_xml = temp_path / "pytest-deterministic.xml"
+        rand_xml = temp_path / "pytest-randomized.xml"
+        det_receipt = temp_path / "pytest-deterministic-receipt.json"
+        rand_receipt = temp_path / "pytest-randomized-receipt.json"
+
+        run(
+            "uv",
+            "run",
+            "--locked",
+            "python",
+            "-m",
+            "pytest",
+            *_pytest_plugin_args("pytest_cov"),
+            "--cov=clintrai",
+            "--cov-branch",
+            "--cov-report=term-missing",
+            f"--junitxml={det_xml}",
+            f"--selection-receipt={det_receipt}",
+            env=pytest_env,
+        )
+        run(
+            "uv",
+            "run",
+            "--locked",
+            "python",
+            "-m",
+            "pytest",
+            *_pytest_plugin_args("pytest_randomly"),
+            f"--randomly-seed={RANDOMIZED_SEED}",
+            f"--junitxml={rand_xml}",
+            f"--selection-receipt={rand_receipt}",
+            env=pytest_env,
+        )
+        run(
+            "uv",
+            "run",
+            "--locked",
+            "python",
+            "scripts/check_pytest_gate.py",
+            "--deterministic",
+            str(det_xml),
+            "--randomized",
+            str(rand_xml),
+            "--det-receipt",
+            str(det_receipt),
+            "--rand-receipt",
+            str(rand_receipt),
+            env=clean_env,
+        )
+
+
+def _run_optional_profile_qualifications(clean_env: dict[str, str]) -> None:
+    run(
+        "uv",
+        "run",
+        "--isolated",
+        "--locked",
+        "--no-dev",
+        "--extra",
+        "nlp",
+        "python",
+        "scripts/verify_optional_profiles.py",
+        "--profile",
+        "nlp",
+        "--isolated-check",
+        env=clean_env,
+    )
+    run(
+        "uv",
+        "run",
+        "--isolated",
+        "--locked",
+        "--no-dev",
+        "--extra",
+        "ml",
+        "python",
+        "scripts/verify_optional_profiles.py",
+        "--profile",
+        "ml",
+        "--isolated-check",
+        env=clean_env,
+    )
+    run(
+        "uv",
+        "run",
+        "--isolated",
+        "--locked",
+        "--no-dev",
+        "--extra",
+        "orchestration",
+        "python",
+        "scripts/verify_optional_profiles.py",
+        "--profile",
+        "all",
+        env=clean_env,
+    )
 
 
 def main() -> int:
@@ -102,44 +235,7 @@ def main() -> int:
         # Restore exact locked core+dev environment before core test execution.
         run("uv", "sync", "--locked", env=clean_env)
 
-        with tempfile.TemporaryDirectory(prefix="clintrai-local-gate-") as temp:
-            temp_path = Path(temp)
-            det_xml = temp_path / "pytest-deterministic.xml"
-            rand_xml = temp_path / "pytest-randomized.xml"
-            run(
-                "uv",
-                "run",
-                "--locked",
-                "pytest",
-                "-p",
-                "no:randomly",
-                "--cov=clintrai",
-                "--cov-branch",
-                "--cov-report=term-missing",
-                f"--junitxml={det_xml}",
-                env=clean_env,
-            )
-            run(
-                "uv",
-                "run",
-                "--locked",
-                "pytest",
-                "--randomly-seed=20261202",
-                f"--junitxml={rand_xml}",
-                env=clean_env,
-            )
-            run(
-                "uv",
-                "run",
-                "--locked",
-                "python",
-                "scripts/check_pytest_gate.py",
-                "--deterministic",
-                str(det_xml),
-                "--randomized",
-                str(rand_xml),
-                env=clean_env,
-            )
+        _run_controlled_pytest_and_gate(clean_env)
 
         run(
             "uv",
@@ -149,6 +245,9 @@ def main() -> int:
             "scripts/verify_wheel.py",
             env=clean_env,
         )
+        _run_optional_profile_qualifications(clean_env)
+        run("uv", "sync", "--locked", env=clean_env)
+
         require_clean(root, sha)
         print(f"PASS HEAD={sha}", flush=True)
         return 0

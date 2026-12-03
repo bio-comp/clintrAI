@@ -12,11 +12,22 @@ import argparse
 import importlib.util
 import json
 from pathlib import Path
+import shutil
 import tempfile
 from typing import Any
 
 import numpy as np
 import polars as pl
+
+from clintrai.processing.schema import EMBEDDING_TEXT_COLUMNS, NLP_TEXT_COLUMNS
+
+_TITLE_ONLY_FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "tests"
+    / "fixtures"
+    / "studies"
+    / "NCT99990001.json"
+)
 
 
 def _build_offline_spacy_model() -> Any:
@@ -82,7 +93,7 @@ def verify_nlp_profile(*, isolated_check: bool = False) -> None:
 
         processed = process_shard(
             shard_path,
-            ["title", "brief_summary", "detailed_description"],
+            NLP_TEXT_COLUMNS,
             nlp,
             stop_words={"placebo"},
         )
@@ -168,7 +179,7 @@ def verify_ml_profile(*, isolated_check: bool = False) -> None:
         }
     )
     texts, nct_ids = emb_mod.prepare_texts_for_embedding(
-        df, ["title", "brief_summary"], max_length=12
+        df, EMBEDDING_TEXT_COLUMNS, max_length=12
     )
     assert nct_ids == ["NCT1001", "NCT1003"], nct_ids
     assert texts[0] == "Oncology Study " + ("a" * 12)
@@ -203,7 +214,7 @@ def verify_ml_profile(*, isolated_check: bool = False) -> None:
         emb_df, stats = emb_mod.generate_embeddings(
             df,
             model_name="synthetic-offline",
-            text_columns=["title", "brief_summary"],
+            text_columns=EMBEDDING_TEXT_COLUMNS,
             batch_size=2,
             device="cpu",
         )
@@ -295,7 +306,7 @@ def verify_orchestration_profile() -> None:
         nlp_frames = [
             process_shard(
                 shard["path"],
-                ["title", "official_title", "brief_summary"],
+                NLP_TEXT_COLUMNS,
                 nlp,
                 stop_words={"placebo"},
             )
@@ -323,7 +334,7 @@ def verify_orchestration_profile() -> None:
             emb_df, emb_stats = emb_mod.generate_embeddings(
                 harmonized_df,
                 model_name="synthetic-offline",
-                text_columns=["official_title", "brief_summary"],
+                text_columns=EMBEDDING_TEXT_COLUMNS,
                 device="cpu",
             )
         finally:
@@ -333,6 +344,67 @@ def verify_orchestration_profile() -> None:
         emb_out = root / "out" / "embeddings.parquet"
         emb_df.write_parquet(emb_out)
         assert pl.read_parquet(emb_out).equals(emb_df)
+
+        # Title-only JSON-only fixture control across all three harmonization
+        # strategies using the exact production NLP and embedding selections.
+        assert _TITLE_ONLY_FIXTURE.is_file(), f"Missing fixture: {_TITLE_ONLY_FIXTURE}"
+        empty_csv = root / "title_only_empty.csv"
+        empty_csv.write_text("NCT Number,Study Title,Brief Summary\n", encoding="utf-8")
+        title_json_dir = root / "title_only_json"
+        title_json_dir.mkdir()
+        shutil.copy(_TITLE_ONLY_FIXTURE, title_json_dir / "NCT99990001.json")
+        title_overlap = analyze_overlap(empty_csv, title_json_dir)
+
+        for strategy in (
+            DeduplicationStrategy.JSON_PRIORITY,
+            DeduplicationStrategy.CSV_PRIORITY,
+            DeduplicationStrategy.MERGE_ALL,
+        ):
+            strat_dir = root / f"title_only_{strategy.value}"
+            t_df, t_stats = harmonize_data(
+                empty_csv, title_json_dir, title_overlap, strategy
+            )
+            assert t_stats["output_records"] == 1
+            t_row = t_df.row(0, named=True)
+            assert t_row["nct_id"] == "NCT99990001"
+            assert t_row["title"] == "Official EGFR Biomarker Trial"
+            assert t_row["official_title"] == "Official EGFR Biomarker Trial"
+            assert t_row["brief_title"] == "Brief EGFR Trial"
+            assert t_row["data_source"] == "json_only"
+
+            t_shards = create_shards(t_df, shard_count=1, output_dir=strat_dir)
+            assert len(t_shards) == 1
+            t_nlp = process_shard(
+                t_shards[0]["path"],
+                NLP_TEXT_COLUMNS,
+                nlp,
+                stop_words={"placebo"},
+            )
+            t_nlp_row = t_nlp.row(0, named=True)
+            assert t_nlp_row["nct_id"] == "NCT99990001"
+            # "Official EGFR Biomarker Trial" -> 4 alpha non-stop tokens, no duplication
+            assert t_nlp_row["token_count"] == 4, t_nlp_row
+            assert t_nlp_row["unique_tokens"] == 4, t_nlp_row
+            assert t_nlp_row["entity_count"] == 1, t_nlp_row
+
+            t_texts, t_nct_ids = emb_mod.prepare_texts_for_embedding(
+                t_df, EMBEDDING_TEXT_COLUMNS
+            )
+            assert t_nct_ids == ["NCT99990001"], t_nct_ids
+            assert t_texts == ["Official EGFR Biomarker Trial"], t_texts
+
+            emb_mod.load_embedding_model = _load_synthetic_orch
+            try:
+                t_emb_df, t_emb_stats = emb_mod.generate_embeddings(
+                    t_df,
+                    model_name="synthetic-offline",
+                    text_columns=EMBEDDING_TEXT_COLUMNS,
+                    device="cpu",
+                )
+            finally:
+                emb_mod.load_embedding_model = original_loader
+            assert t_emb_stats["total_embeddings"] == 1, t_emb_stats
+            assert t_emb_df["nct_id"].to_list() == ["NCT99990001"]
 
     print("ORCHESTRATION_PROFILE_QUALIFIED")
 

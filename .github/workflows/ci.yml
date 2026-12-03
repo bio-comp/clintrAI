@@ -32,20 +32,5 @@ jobs:
           enable-cache: true
           version: "0.8.4"
 
-      - name: Locked engineering gates and wheel qualification
+      - name: Locked engineering, wheel, and isolated optional-profile qualification
         run: sh scripts/verify.sh
-
-      - name: Isolated optional NLP profile qualification
-        run: |
-          uv sync --locked --no-dev --extra nlp
-          uv run --no-sync python scripts/verify_optional_profiles.py --profile nlp --isolated-check
-
-      - name: Isolated optional ML profile qualification
-        run: |
-          uv sync --locked --no-dev --extra ml
-          uv run --no-sync python scripts/verify_optional_profiles.py --profile ml --isolated-check
-
-      - name: Optional orchestration profile qualification
-        run: |
-          uv sync --locked --no-dev --extra orchestration
-          uv run --no-sync python scripts/verify_optional_profiles.py --profile all

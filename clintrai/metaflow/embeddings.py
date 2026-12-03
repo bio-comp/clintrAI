@@ -10,6 +10,8 @@ import polars as pl
 from sentence_transformers import SentenceTransformer
 import torch
 
+from clintrai.processing.schema import EMBEDDING_TEXT_COLUMNS
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -70,10 +72,12 @@ def prepare_texts_for_embedding(
         else:
             text_exprs.append(pl.col(col).fill_null(""))
 
-    # Combine text columns and filter non-empty texts
+    # Combine text columns, normalize outer whitespace, and filter non-empty texts
     df_with_text = dataframe.with_columns(
-        pl.concat_str(text_exprs, separator=" ").alias("combined_text")
-    ).filter(pl.col("combined_text").str.strip_chars().str.len_chars() > 0)
+        pl.concat_str(text_exprs, separator=" ")
+        .str.strip_chars()
+        .alias("combined_text")
+    ).filter(pl.col("combined_text").str.len_chars() > 0)
 
     texts: list[str] = df_with_text["combined_text"].to_list()
     nct_ids: list[str] = df_with_text["nct_id"].to_list()
@@ -124,7 +128,7 @@ def generate_embeddings(
         tuple: (embeddings_dataframe, statistics_dict)
     """
     columns = (
-        list(text_columns) if text_columns is not None else ["title", "brief_summary"]
+        list(text_columns) if text_columns is not None else list(EMBEDDING_TEXT_COLUMNS)
     )
 
     try:

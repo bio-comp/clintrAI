@@ -38,6 +38,7 @@ from clintrai.metaflow.nlp_processing import (
     process_shard,
 )
 from clintrai.processing.documents import process_document_downloads
+from clintrai.processing.schema import EMBEDDING_TEXT_COLUMNS, NLP_TEXT_COLUMNS
 
 
 @project(name="clinical_trials")
@@ -211,9 +212,10 @@ class ClinicalTrialsFlow(FlowSpec):  # type: ignore[misc]
         )
         stop_words = get_stopwords()
 
-        # Process shard
-        text_columns = ["title", "brief_summary", "detailed_description"]
-        self.nlp_df = process_shard(shard["path"], text_columns, nlp_model, stop_words)
+        # Process shard using canonical harmonized text-column selection
+        self.nlp_df = process_shard(
+            shard["path"], NLP_TEXT_COLUMNS, nlp_model, stop_words
+        )
 
         # Conditionally save processed shard for debugging
         if self.save_intermediate_shards:
@@ -312,7 +314,7 @@ class ClinicalTrialsFlow(FlowSpec):  # type: ignore[misc]
         self.embeddings_df, self.embedding_stats = generate_embeddings(
             self.harmonized_df,  # Use artifact from harmonize_data step
             model_name=settings.models.embedding_model,
-            text_columns=["title", "brief_summary"],
+            text_columns=EMBEDDING_TEXT_COLUMNS,
             batch_size=batch_size,
             device=device,
         )

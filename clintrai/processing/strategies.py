@@ -2,9 +2,29 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import polars as pl
 
 from clintrai.models.types import HarmonizedFieldName, JSONSourceField
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+
+def _non_blank(col: str) -> pl.Expr:
+    """Treat blank/whitespace-only strings as null so title fallbacks resolve cleanly."""
+    as_str = pl.col(col).cast(pl.Utf8)
+    return (
+        pl.when(as_str.str.strip_chars().str.len_chars() > 0)
+        .then(as_str)
+        .otherwise(pl.lit(None, dtype=pl.Utf8))
+    )
+
+
+def _coalesce_non_blank(cols: Sequence[str], output_col: str) -> pl.Expr:
+    """Coalesce ordered string columns using the first non-null, non-blank value."""
+    return pl.coalesce([_non_blank(col) for col in cols]).alias(output_col)
 
 
 def _create_coalesce_expression(
@@ -75,14 +95,26 @@ def apply_json_priority_coalescing(df: pl.DataFrame) -> pl.DataFrame:
     """
     return df.with_columns(
         [
-            _create_coalesce_expression(
-                JSONSourceField.JSON_OFFICIAL_TITLE.value,
+            _coalesce_non_blank(
+                (
+                    JSONSourceField.JSON_OFFICIAL_TITLE.value,
+                    JSONSourceField.JSON_BRIEF_TITLE.value,
+                    HarmonizedFieldName.TITLE.value,
+                ),
                 HarmonizedFieldName.TITLE.value,
+            ),
+            _coalesce_non_blank(
+                (
+                    JSONSourceField.JSON_OFFICIAL_TITLE.value,
+                    HarmonizedFieldName.TITLE.value,
+                ),
                 HarmonizedFieldName.OFFICIAL_TITLE.value,
             ),
-            _create_coalesce_expression(
-                JSONSourceField.JSON_BRIEF_TITLE.value,
-                HarmonizedFieldName.TITLE.value,
+            _coalesce_non_blank(
+                (
+                    JSONSourceField.JSON_BRIEF_TITLE.value,
+                    HarmonizedFieldName.TITLE.value,
+                ),
                 HarmonizedFieldName.BRIEF_TITLE.value,
             ),
             _create_coalesce_expression(
@@ -150,14 +182,26 @@ def apply_csv_priority_coalescing(df: pl.DataFrame) -> pl.DataFrame:
     """
     return df.with_columns(
         [
-            _create_coalesce_expression(
+            _coalesce_non_blank(
+                (
+                    HarmonizedFieldName.TITLE.value,
+                    JSONSourceField.JSON_OFFICIAL_TITLE.value,
+                    JSONSourceField.JSON_BRIEF_TITLE.value,
+                ),
                 HarmonizedFieldName.TITLE.value,
-                JSONSourceField.JSON_OFFICIAL_TITLE.value,
+            ),
+            _coalesce_non_blank(
+                (
+                    HarmonizedFieldName.TITLE.value,
+                    JSONSourceField.JSON_OFFICIAL_TITLE.value,
+                ),
                 HarmonizedFieldName.OFFICIAL_TITLE.value,
             ),
-            _create_coalesce_expression(
-                HarmonizedFieldName.TITLE.value,
-                JSONSourceField.JSON_BRIEF_TITLE.value,
+            _coalesce_non_blank(
+                (
+                    HarmonizedFieldName.TITLE.value,
+                    JSONSourceField.JSON_BRIEF_TITLE.value,
+                ),
                 HarmonizedFieldName.BRIEF_TITLE.value,
             ),
             _create_coalesce_expression(
@@ -225,15 +269,28 @@ def apply_merge_coalescing(df: pl.DataFrame) -> pl.DataFrame:
     """
     return df.with_columns(
         [
-            # Create combined titles - preserve both when available
-            _create_coalesce_expression(
-                JSONSourceField.JSON_OFFICIAL_TITLE.value,
+            # Populate canonical title while preserving source-specific title columns
+            _coalesce_non_blank(
+                (
+                    JSONSourceField.JSON_OFFICIAL_TITLE.value,
+                    JSONSourceField.JSON_BRIEF_TITLE.value,
+                    HarmonizedFieldName.TITLE.value,
+                ),
                 HarmonizedFieldName.TITLE.value,
+            ),
+            # Create combined titles - preserve both when available
+            _coalesce_non_blank(
+                (
+                    JSONSourceField.JSON_OFFICIAL_TITLE.value,
+                    HarmonizedFieldName.TITLE.value,
+                ),
                 HarmonizedFieldName.OFFICIAL_TITLE.value,
             ),
-            _create_coalesce_expression(
-                JSONSourceField.JSON_BRIEF_TITLE.value,
-                HarmonizedFieldName.TITLE.value,
+            _coalesce_non_blank(
+                (
+                    JSONSourceField.JSON_BRIEF_TITLE.value,
+                    HarmonizedFieldName.TITLE.value,
+                ),
                 HarmonizedFieldName.BRIEF_TITLE.value,
             ),
             # Keep separate CSV and JSON specific fields for research

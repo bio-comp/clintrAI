@@ -351,3 +351,192 @@ def test_settings_validation_secret_masking_and_env_precedence(
     test_cfg = create_test_settings(environment="ci-test")
     assert test_cfg.environment == "ci-test"
     assert not test_cfg.is_production
+
+
+@pytest.mark.parametrize("json_output", [True, False], ids=["json", "text"])
+def test_redacts_at_uri_passwords_and_quoted_whitespace_secrets_with_valid_json(
+    json_output: bool,
+) -> None:
+    """URI passwords with '@', quoted whitespace passwords, and exceptions must redact cleanly."""
+    buffer = io.StringIO()
+    configure_logging(
+        LoggingSettings(level="INFO", json_output=json_output), sink=buffer
+    )
+
+    at_uri = "postgresql://u:REVIEW_PART_A@REVIEW_PART_B@localhost/db"
+    assert "REVIEW_PART_A" not in redact_url(at_uri)
+    assert "REVIEW_PART_B" not in redact_url(at_uri)
+    assert redact_url(at_uri) == "postgresql://u:[REDACTED]@localhost/db"
+
+    with diagnostic_context(
+        run_id="run-r2-01",
+        nested_meta={
+            "dsn": at_uri,
+            "note": 'password="REVIEW_WORD_A REVIEW_WORD_B"',
+            "err_obj": RuntimeError("password='REVIEW_OBJ_A REVIEW_OBJ_B'"),
+            "ok_count": 7,
+        },
+    ):
+        logger.info(
+            "Connecting to {} with {}",
+            at_uri,
+            'password="REVIEW_WORD_A REVIEW_WORD_B"',
+            event="db_connect_attempt",
+        )
+        try:
+            raise RuntimeError("password='REVIEW_EXCEPTION_A REVIEW_EXCEPTION_B'")
+        except RuntimeError:
+            logger.exception("Auth failure", event="db_connect_failed")
+
+    raw = buffer.getvalue()
+    for token in (
+        "REVIEW_PART_A",
+        "REVIEW_PART_B",
+        "REVIEW_WORD_A",
+        "REVIEW_WORD_B",
+        "REVIEW_OBJ_A",
+        "REVIEW_OBJ_B",
+        "REVIEW_EXCEPTION_A",
+        "REVIEW_EXCEPTION_B",
+    ):
+        assert token not in raw, f"Leaked secret fragment {token!r} in:\n{raw}"
+
+    assert "localhost/db" in raw
+    assert "run-r2-01" in raw
+
+    if json_output:
+        records = _parse_json_lines(buffer)
+        assert len(records) == 2
+        connect_rec = _assert_event_present(
+            records, event="db_connect_attempt", level="INFO"
+        )
+        assert connect_rec["extra"]["run_id"] == "run-r2-01"
+        assert connect_rec["extra"]["nested_meta"]["ok_count"] == 7
+        assert (
+            connect_rec["extra"]["nested_meta"]["dsn"]
+            == "postgresql://u:[REDACTED]@localhost/db"
+        )
+        assert (
+            connect_rec["extra"]["nested_meta"]["note"]
+            == f'password="{REDACTED_VALUE}"'
+        )
+        err_rec = _assert_event_present(
+            records, event="db_connect_failed", level="ERROR"
+        )
+        assert err_rec["exception"]["type"] == "RuntimeError"
+        assert f"password='{REDACTED_VALUE}'" in err_rec["exception"]["value"]
+        assert REDACTED_VALUE in err_rec["exception"]["traceback"]
+    else:
+        assert "event=db_connect_attempt" in raw
+        assert "event=db_connect_failed" in raw
+        assert "run_id=run-r2-01" in raw
+        assert f'password="{REDACTED_VALUE}"' in raw
+        assert f"password='{REDACTED_VALUE}'" in raw
+
+
+def test_logging_honors_format_rotation_and_retention(tmp_path: Path) -> None:
+    """Configured text format, max_file_size rotation, and backup_count retention must work."""
+    console_buf = io.StringIO()
+    log_file = tmp_path / "app.log"
+    cfg = LoggingSettings(
+        level="INFO",
+        format="CUSTOM | {level} | {message}",
+        json_output=False,
+        file_path=log_file,
+        max_file_size="100 B",
+        backup_count=2,
+    )
+    configure_logging(cfg, sink=console_buf)
+    # Repeated configure must not duplicate handlers.
+    configure_logging(cfg, sink=console_buf)
+
+    for idx in range(12):
+        logger.info(
+            "entry-{} password='SECRET_ROT_{} EXTRA'",
+            idx,
+            idx,
+            event="rotation_probe",
+            run_id="run-rot",
+        )
+
+    assert console_buf.getvalue().count("entry-0") == 1
+    assert "CUSTOM | INFO | entry-0" in console_buf.getvalue()
+    assert "event=rotation_probe" in console_buf.getvalue()
+    assert "run_id=run-rot" in console_buf.getvalue()
+
+    created = sorted(tmp_path.iterdir(), key=lambda p: p.name)
+    names = [p.name for p in created]
+    assert names == ["app.log", "app.log.1", "app.log.2"]
+    for path in created:
+        text = path.read_text(encoding="utf-8")
+        assert "SECRET_ROT_" not in text
+        assert "CUSTOM | INFO | " in text
+        assert path.stat().st_size <= 200
+
+    # Verify backup_count=0 truncates without leaving backup files.
+    zero_dir = tmp_path / "zero_backups"
+    zero_dir.mkdir()
+    zero_log = zero_dir / "zero.log"
+    configure_logging(
+        LoggingSettings(
+            level="INFO",
+            format="ZERO | {level} | {message}",
+            file_path=zero_log,
+            max_file_size="80 B",
+            backup_count=0,
+        ),
+        sink=io.StringIO(),
+    )
+    for idx in range(8):
+        logger.info("zero-entry-{}", idx, event="zero_probe")
+    assert [p.name for p in zero_dir.iterdir()] == ["zero.log"]
+    assert zero_log.stat().st_size < 160
+
+
+def test_unavailable_file_sink_and_runtime_sink_failure_preserve_app_outcome(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Unavailable or failing owned sinks must fall back safely without altering app behavior."""
+    fallback_buf = io.StringIO()
+    bad_dir = tmp_path / "existing_dir"
+    bad_dir.mkdir()
+
+    configure_logging(
+        LoggingSettings(level="INFO", json_output=True, file_path=bad_dir),
+        sink=fallback_buf,
+    )
+
+    def _app_operation() -> str:
+        logger.info("work-ok", event="app_work_complete")
+        return "domain-result"
+
+    assert _app_operation() == "domain-result"
+    records = _parse_json_lines(fallback_buf)
+    assert any(
+        entry["record"]["extra"].get("event") == "logging_file_sink_unavailable"
+        and entry["record"]["extra"].get("error_type") == "IsADirectoryError"
+        for entry in records
+    )
+    _assert_event_present(records, event="app_work_complete", level="INFO")
+
+    # Runtime sink write failure must not break return values or mask application exceptions.
+    def _exploding_sink(_rendered: str) -> None:
+        raise OSError("disk full password='SINK_ERR_SECRET_A SINK_ERR_SECRET_B'")
+
+    configure_logging(
+        LoggingSettings(level="INFO", json_output=False),
+        sink=_exploding_sink,
+    )
+
+    def _app_raising_value_error() -> None:
+        logger.info("before-domain-error", event="about_to_fail")
+        raise ValueError("original-domain-error")
+
+    with pytest.raises(ValueError, match="original-domain-error"):
+        _app_raising_value_error()
+
+    stderr_text = capsys.readouterr().err
+    assert "logging_sink_failed" in stderr_text
+    assert "OSError" in stderr_text
+    assert "SINK_ERR_SECRET_A" not in stderr_text
+    assert "SINK_ERR_SECRET_B" not in stderr_text

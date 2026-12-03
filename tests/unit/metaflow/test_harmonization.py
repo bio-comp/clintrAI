@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+import shutil
+from typing import Any
 
 import polars as pl
 import pytest
@@ -15,10 +17,15 @@ from clintrai.metaflow.harmonization import (
     harmonize_data,
 )
 from clintrai.models.types import DataSource, DeduplicationStrategy
-from clintrai.processing.schema import OUTPUT_SCHEMA
+from clintrai.processing.schema import (
+    EMBEDDING_TEXT_COLUMNS,
+    NLP_TEXT_COLUMNS,
+    OUTPUT_SCHEMA,
+)
+from clintrai.processing.strategies import apply_merge_coalescing
 
-if TYPE_CHECKING:
-    from pathlib import Path
+_FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "studies"
+_TITLE_ONLY_FIXTURE = _FIXTURES_DIR / "NCT99990001.json"
 
 _ALL_STRATEGIES = (
     DeduplicationStrategy.JSON_PRIORITY,
@@ -158,6 +165,7 @@ def test_csv_only_harmonization_succeeds_across_all_strategies(
     assert frame.columns == list(OUTPUT_SCHEMA)
     row = frame.row(0, named=True)
     assert row["nct_id"] == "NCT10000001"
+    assert row["title"] == "CSV Only Oncology Trial"
     assert row["official_title"] == "CSV Only Oncology Trial"
     assert row["brief_title"] == "CSV Only Oncology Trial"
     assert row["overall_status"] == "COMPLETED"
@@ -196,6 +204,7 @@ def test_json_only_harmonization_succeeds_across_all_strategies(
     assert frame.columns == list(OUTPUT_SCHEMA)
     row = frame.row(0, named=True)
     assert row["nct_id"] == "NCT20000002"
+    assert row["title"] == "JSON Official Title"
     assert row["official_title"] == "JSON Official Title"
     assert row["brief_title"] == "JSON Brief Title"
     assert row["detailed_description"] == "Detailed protocol for NCT20000002"
@@ -286,6 +295,7 @@ def test_overlapping_records_honor_strategy_precedence(
     }
     row = frame.row(0, named=True)
     assert row["nct_id"] == "NCT30000003"
+    assert row["title"] == expected_title
     assert row["official_title"] == expected_title
     assert row["overall_status"] == expected_status
     assert row["data_source"] == expected_source
@@ -422,3 +432,106 @@ def test_harmonize_data_rejects_missing_input_paths(tmp_path: Path) -> None:
             valid_overlap,
             DeduplicationStrategy.JSON_PRIORITY,
         )
+
+
+@pytest.mark.parametrize("strategy", _ALL_STRATEGIES)
+def test_title_only_json_fixture_populates_canonical_title_across_all_strategies(
+    tmp_path: Path, strategy: DeduplicationStrategy
+) -> None:
+    """Title-only JSON-only studies must preserve canonical title for NLP/embedding columns."""
+    assert _TITLE_ONLY_FIXTURE.is_file(), f"Missing fixture: {_TITLE_ONLY_FIXTURE}"
+    csv_path = tmp_path / "empty.csv"
+    _write_csv(csv_path, [])
+    json_dir = tmp_path / "json"
+    json_dir.mkdir()
+    shutil.copy(_TITLE_ONLY_FIXTURE, json_dir / "NCT99990001.json")
+
+    overlap = analyze_overlap(csv_path, json_dir)
+    assert overlap["json_only"] == {"NCT99990001"}
+    frame, stats = harmonize_data(csv_path, json_dir, overlap, strategy)
+
+    assert stats["output_records"] == 1
+    row = frame.row(0, named=True)
+    assert row["nct_id"] == "NCT99990001"
+    assert row["title"] == "Official EGFR Biomarker Trial"
+    assert row["official_title"] == "Official EGFR Biomarker Trial"
+    assert row["brief_title"] == "Brief EGFR Trial"
+    assert row["brief_summary"] is None
+    assert row["detailed_description"] is None
+    assert row["data_source"] == DataSource.JSON_ONLY.value
+
+    # Verify the exact production NLP and embedding columns carry non-empty,
+    # non-duplicated text from this harmonized row.
+    nlp_text = " ".join(str(row[col]) for col in NLP_TEXT_COLUMNS if row[col])
+    emb_text = " ".join(str(row[col]) for col in EMBEDDING_TEXT_COLUMNS if row[col])
+    assert nlp_text == "Official EGFR Biomarker Trial"
+    assert emb_text == "Official EGFR Biomarker Trial"
+
+
+@pytest.mark.parametrize("strategy", _ALL_STRATEGIES)
+def test_brief_title_only_json_falls_back_cleanly_to_brief_title(
+    tmp_path: Path, strategy: DeduplicationStrategy
+) -> None:
+    """When officialTitle is absent or blank, canonical title falls back to briefTitle."""
+    csv_path = tmp_path / "empty.csv"
+    _write_csv(csv_path, [])
+    json_dir = tmp_path / "json"
+    json_dir.mkdir()
+    (json_dir / "NCT99990002.json").write_text(
+        json.dumps(
+            {
+                "protocolSection": {
+                    "identificationModule": {
+                        "nctId": "NCT99990002",
+                        "officialTitle": "   ",
+                        "briefTitle": "Fallback Brief Title Study",
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    overlap = analyze_overlap(csv_path, json_dir)
+    frame, _ = harmonize_data(csv_path, json_dir, overlap, strategy)
+    row = frame.row(0, named=True)
+    assert row["title"] == "Fallback Brief Title Study"
+    assert row["brief_title"] == "Fallback Brief Title Study"
+    assert row["data_source"] == DataSource.JSON_ONLY.value
+
+
+def test_merge_all_preserves_distinct_csv_and_json_source_titles() -> None:
+    """apply_merge_coalescing must keep csv_title distinct while populating canonical title."""
+    joined = pl.DataFrame(
+        {
+            "nct_id": ["NCT99990003"],
+            "title": ["CSV Source Title"],
+            "json_official_title": ["JSON Official Title"],
+            "json_brief_title": ["JSON Brief Title"],
+            "overall_status": ["COMPLETED"],
+            "json_overall_status": ["RECRUITING"],
+            "study_type": ["INTERVENTIONAL"],
+            "json_study_type": ["INTERVENTIONAL"],
+            "brief_summary": ["CSV summary"],
+            "json_brief_summary": ["JSON summary"],
+            "json_detailed_description": ["JSON detail"],
+            "conditions": [["Asthma"]],
+            "json_conditions": [["COPD"]],
+            "interventions": [["DrugA"]],
+            "json_interventions": [["DrugB"]],
+            "json_condition_meshes": [["MeshA"]],
+            "sex": ["ALL"],
+            "json_sex": ["ALL"],
+            "enrollment": [10],
+            "json_enrollment": [20],
+            "has_results": [False],
+            "json_has_results": [True],
+            "json_document_files": [["a.pdf"]],
+        }
+    )
+    merged = apply_merge_coalescing(joined)
+    row = merged.row(0, named=True)
+    assert row["title"] == "JSON Official Title"
+    assert row["csv_title"] == "CSV Source Title"
+    assert row["json_official_title_preserved"] == "JSON Official Title"
+    assert row["json_brief_title_preserved"] == "JSON Brief Title"

@@ -11,6 +11,20 @@ from clintrai.models.types import HarmonizedFieldName
 # Type alias for output schema
 type OutputSchema = dict[str, pl.DataType | type[pl.DataType]]
 
+# Canonical downstream text-column selections shared by production flows and
+# optional-profile qualification. Harmonization populates `title` via the
+# strategy-specific title coalescing contract while preserving source-specific
+# `official_title` and `brief_title` columns, preventing duplicate title tokens.
+NLP_TEXT_COLUMNS: tuple[str, ...] = (
+    HarmonizedFieldName.TITLE.value,
+    HarmonizedFieldName.BRIEF_SUMMARY.value,
+    HarmonizedFieldName.DETAILED_DESCRIPTION.value,
+)
+EMBEDDING_TEXT_COLUMNS: tuple[str, ...] = (
+    HarmonizedFieldName.TITLE.value,
+    HarmonizedFieldName.BRIEF_SUMMARY.value,
+)
+
 # Define output schema for consistency
 OUTPUT_SCHEMA: OutputSchema = {
     HarmonizedFieldName.NCT_ID.value: pl.Utf8,
