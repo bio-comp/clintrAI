@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
 from datetime import UTC, datetime
 import hashlib
 import os
 from pathlib import Path
 import re
 import tempfile
-from typing import Any, TypeAlias
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 from uuid import uuid4
 
@@ -18,12 +17,16 @@ import httpx
 from loguru import logger
 import polars as pl
 
+from clintrai.logging import redact_text, redact_url
 from clintrai.models.types import HarmonizedFieldName
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
 # Type aliases for better readability
-DocumentInfo: TypeAlias = dict[str, Any]
-DownloadStats: TypeAlias = dict[str, Any]
-HttpClient: TypeAlias = httpx.AsyncClient
+type DocumentInfo = dict[str, Any]
+type DownloadStats = dict[str, Any]
+type HttpClient = httpx.AsyncClient
 _SNAPSHOT_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
@@ -62,15 +65,15 @@ def _persist_raw_artifact(
     content_hash = hashlib.sha256(content).hexdigest()
     file_extension = Path(filename).suffix.lower() or ".bin"
 
-    artifact_path = raw_artifacts_dir / content_hash[:2] / f"{content_hash}{file_extension}"
+    artifact_path = (
+        raw_artifacts_dir / content_hash[:2] / f"{content_hash}{file_extension}"
+    )
     artifact_path.parent.mkdir(parents=True, exist_ok=True)
 
     def validate_existing_artifact() -> None:
         existing_hash = hashlib.sha256(artifact_path.read_bytes()).hexdigest()
         if existing_hash != content_hash:
-            raise RuntimeError(
-                f"Raw artifact integrity check failed: {artifact_path}"
-            )
+            raise RuntimeError(f"Raw artifact integrity check failed: {artifact_path}")
 
     if artifact_path.exists():
         validate_existing_artifact()
@@ -104,10 +107,10 @@ def extract_document_info(
 ) -> list[DocumentInfo]:
     """
     Extract document download information from harmonized DataFrame.
-    
+
     Args:
         df: Harmonized DataFrame with document_urls column
-        
+
     Returns:
         List of document info dictionaries
     """
@@ -116,10 +119,9 @@ def extract_document_info(
     # Filter to studies with documents using vectorized operations
     studies_with_docs = df.filter(
         pl.col(HarmonizedFieldName.DOCUMENT_URLS.value).list.len() > 0
-    ).select([
-        HarmonizedFieldName.NCT_ID.value,
-        HarmonizedFieldName.DOCUMENT_URLS.value
-    ])
+    ).select(
+        [HarmonizedFieldName.NCT_ID.value, HarmonizedFieldName.DOCUMENT_URLS.value]
+    )
 
     for row in studies_with_docs.iter_rows(named=True):
         nct_id = row[HarmonizedFieldName.NCT_ID.value]
@@ -129,22 +131,26 @@ def extract_document_info(
             doc_type, url = _parse_document_url(doc_string)
             filename = _extract_filename(url)
 
-            documents.append({
-                "nct_id": nct_id,
-                "document_type": doc_type,
-                "url": url,
-                "filename": filename,
-                "local_path": None,
-                "file_size": None,
-                "status": "pending",
-                "error": None,
-                "source_snapshot_id": snapshot_id,
-                "source_content_sha256": None,
-                "raw_artifact_path": None,
-                "source_fetched_at": None,
-            })
+            documents.append(
+                {
+                    "nct_id": nct_id,
+                    "document_type": doc_type,
+                    "url": url,
+                    "filename": filename,
+                    "local_path": None,
+                    "file_size": None,
+                    "status": "pending",
+                    "error": None,
+                    "source_snapshot_id": snapshot_id,
+                    "source_content_sha256": None,
+                    "raw_artifact_path": None,
+                    "source_fetched_at": None,
+                }
+            )
 
-    logger.info(f"Found {len(documents)} documents to download from {studies_with_docs.height} studies")
+    logger.info(
+        f"Found {len(documents)} documents to download from {studies_with_docs.height} studies"
+    )
     return documents
 
 
@@ -187,17 +193,17 @@ async def _download_single_document(
     doc_info: DocumentInfo,
     output_dir: Path,
     raw_artifacts_dir: Path,
-    max_size_mb: int = 50
+    max_size_mb: int = 50,
 ) -> DocumentInfo:
     """
     Download a single document with error handling.
-    
+
     Args:
         client: HTTP client (injected dependency)
         doc_info: Document information dictionary
         output_dir: Output directory for downloads
         max_size_mb: Maximum file size in MB
-        
+
     Returns:
         Updated document info with download status
     """
@@ -237,18 +243,48 @@ async def _download_single_document(
         doc_info["local_path"] = str(local_path)
         doc_info["status"] = "downloaded"
 
-        logger.debug(f"Downloaded {doc_info['nct_id']}/{doc_info['filename']} ({len(content) / 1024:.1f}KB)")
+        logger.debug(
+            f"Downloaded {doc_info['nct_id']}/{doc_info['filename']} ({len(content) / 1024:.1f}KB)",
+            event="document_download_succeeded",
+            nct_id=doc_info["nct_id"],
+            url=redact_url(doc_info["url"]),
+            snapshot_id=doc_info.get("source_snapshot_id"),
+            size_bytes=len(content),
+        )
 
     except httpx.TimeoutException:
         doc_info["status"] = "failed"
         doc_info["error"] = "Download timeout"
+        logger.warning(
+            "Document download timed out",
+            event="document_download_timeout",
+            nct_id=doc_info["nct_id"],
+            url=redact_url(doc_info["url"]),
+            snapshot_id=doc_info.get("source_snapshot_id"),
+        )
     except httpx.HTTPStatusError as e:
         doc_info["status"] = "failed"
         doc_info["error"] = f"HTTP {e.response.status_code}"
+        logger.warning(
+            f"Document download returned HTTP {e.response.status_code}",
+            event="document_download_http_error",
+            nct_id=doc_info["nct_id"],
+            url=redact_url(doc_info["url"]),
+            status_code=e.response.status_code,
+            snapshot_id=doc_info.get("source_snapshot_id"),
+        )
     except Exception as e:
         doc_info["status"] = "failed"
         doc_info["error"] = str(e)
-        logger.warning(f"Failed to download {doc_info['url']}: {e}")
+        safe_url = redact_url(doc_info["url"])
+        safe_error = redact_text(str(e))
+        logger.warning(
+            f"Failed to download {safe_url}: {safe_error}",
+            event="document_download_failed",
+            nct_id=doc_info["nct_id"],
+            url=safe_url,
+            snapshot_id=doc_info.get("source_snapshot_id"),
+        )
 
     return doc_info
 
@@ -263,14 +299,14 @@ async def download_documents(
 ) -> tuple[list[DocumentInfo], DownloadStats]:
     """
     Download documents with injected HTTP client factory.
-    
+
     Args:
         documents: List of document info dictionaries
         output_dir: Directory to save documents
         client_factory: Function that creates HTTP client (dependency injection)
         max_concurrent: Maximum concurrent downloads
         max_size_mb: Maximum file size per document in MB
-        
+
     Returns:
         Tuple of (updated_documents, download_stats)
     """
@@ -285,6 +321,7 @@ async def download_documents(
     semaphore = asyncio.Semaphore(max_concurrent)
 
     async with client_factory() as client:
+
         async def download_with_limit(doc_info: DocumentInfo) -> DocumentInfo:
             async with semaphore:
                 return await _download_single_document(
@@ -295,7 +332,9 @@ async def download_documents(
                     max_size_mb,
                 )
 
-        logger.info(f"Starting download of {len(documents)} documents with {max_concurrent} concurrent connections")
+        logger.info(
+            f"Starting download of {len(documents)} documents with {max_concurrent} concurrent connections"
+        )
 
         # Download all documents through one connection pool.
         updated_documents = await asyncio.gather(
@@ -304,9 +343,11 @@ async def download_documents(
         )
 
     # Handle any exceptions from gather
-    results = []
+    results: list[DocumentInfo] = []
     for i, result in enumerate(updated_documents):
-        if isinstance(result, Exception):
+        if isinstance(result, BaseException):
+            if not isinstance(result, Exception):
+                raise result
             doc_info = documents[i].copy()
             doc_info["status"] = "failed"
             doc_info["error"] = str(result)
@@ -333,7 +374,7 @@ def _create_empty_stats() -> DownloadStats:
         "failed": 0,
         "skipped": 0,
         "total_size_mb": 0.0,
-        "studies_with_documents": 0
+        "studies_with_documents": 0,
     }
 
 
@@ -359,7 +400,7 @@ def _calculate_download_stats(documents: list[DocumentInfo]) -> DownloadStats:
 def save_document_metadata(documents: list[DocumentInfo], output_path: Path) -> None:
     """
     Save document metadata to parquet file.
-    
+
     Args:
         documents: List of document information
         output_path: Path to save metadata parquet file
@@ -370,7 +411,9 @@ def save_document_metadata(documents: list[DocumentInfo], output_path: Path) -> 
 
     df = pl.DataFrame(documents)
     df.write_parquet(output_path)
-    logger.info(f"Saved document metadata for {len(documents)} documents to {output_path}")
+    logger.info(
+        f"Saved document metadata for {len(documents)} documents to {output_path}"
+    )
 
 
 def save_source_snapshot_metadata(
@@ -410,14 +453,14 @@ def save_source_snapshot_metadata(
 def create_httpx_client() -> HttpClient:
     """
     Create HTTP client with appropriate settings for document downloads.
-    
+
     Returns:
         Configured httpx.AsyncClient
     """
     return httpx.AsyncClient(
         timeout=httpx.Timeout(60.0),
         limits=httpx.Limits(max_connections=20, max_keepalive_connections=5),
-        headers={"User-Agent": "ClintrAI Document Downloader 1.0"}
+        headers={"User-Agent": "ClintrAI Document Downloader 1.0"},
     )
 
 
@@ -430,19 +473,21 @@ async def process_document_downloads(
 ) -> tuple[list[DocumentInfo], DownloadStats]:
     """
     Main function to process document downloads from harmonized data.
-    
+
     Args:
         harmonized_df: DataFrame with document URLs
         output_dir: Directory to save documents and metadata
         max_concurrent: Maximum concurrent downloads
         max_size_mb: Maximum file size per document in MB
-        
+
     Returns:
         Tuple of (document_records, download_stats)
     """
     logger.info("Starting document download process")
     output_dir.mkdir(parents=True, exist_ok=True)
-    run_snapshot_id = snapshot_id if snapshot_id is not None else _generate_snapshot_id()
+    run_snapshot_id = (
+        snapshot_id if snapshot_id is not None else _generate_snapshot_id()
+    )
     snapshot_dir = _create_snapshot_dir(output_dir, run_snapshot_id)
     documents: list[DocumentInfo] = []
 
@@ -482,16 +527,26 @@ async def process_document_downloads(
         )
 
         # Log summary
-        logger.info("Document download summary:")
-        logger.info(f"  Studies with documents: {stats['studies_with_documents']:,}")
-        logger.info(f"  Total documents: {stats['total_documents']:,}")
-        logger.info(f"  Downloaded: {stats['downloaded']:,}")
-        logger.info(f"  Failed: {stats['failed']:,}")
-        logger.info(f"  Skipped: {stats['skipped']:,}")
-        logger.info(f"  Total size: {stats['total_size_mb']:.1f} MB")
+        logger.info(
+            "Document download summary",
+            event="document_snapshot_completed",
+            snapshot_id=run_snapshot_id,
+            studies_with_documents=stats["studies_with_documents"],
+            total_documents=stats["total_documents"],
+            downloaded=stats["downloaded"],
+            failed=stats["failed"],
+            skipped=stats["skipped"],
+            total_size_mb=round(float(stats["total_size_mb"]), 3),
+        )
 
         return updated_documents, stats
     except Exception as exc:
+        logger.error(
+            f"Document snapshot run failed: {redact_text(str(exc))}",
+            event="document_snapshot_failed",
+            snapshot_id=run_snapshot_id,
+            error_type=type(exc).__name__,
+        )
         failure_manifest_path = snapshot_dir / "source_snapshot.parquet"
         if not failure_manifest_path.exists():
             save_source_snapshot_metadata(

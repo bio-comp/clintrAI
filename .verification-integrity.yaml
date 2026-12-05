@@ -1,0 +1,157 @@
+schema_version: 1
+project: clintrai
+
+intent:
+  summary: >
+    Protect verification integrity in clintrAI tests, validators, provenance
+    controls, schema enforcement, and retrieval checks. Tests asserting
+    provenance, schema, harmonization, or retrieval correctness must execute
+    the real production semantics rather than replacing them with stubs.
+
+  principles:
+    - A passing test proves only what its oracle discriminates.
+    - Static policy checks are defense-in-depth, not proof of semantic correctness.
+    - Prefer good-state / known-bad discrimination when practical.
+    - Preserve production semantics under test; replace infrastructure seams only.
+    - Coverage, assertion presence, and test count are diagnostics, not correctness proofs.
+
+  non_goals:
+    - prohibit_all_mocking
+    - require_mutation_testing_for_every_test
+    - maximize_coverage
+    - enforce_test_file_counts
+    - infer_semantic_quality_from_assert_syntax
+
+scan:
+  include:
+    - "tests/**/*.py"
+  exclude:
+    - "tests/**/fixtures/**"
+    - ".venv/**"
+    - "dist/**"
+    - "build/**"
+  recursive: true
+
+static_checker:
+  target_matching: fully_qualified
+  resolve_import_aliases: true
+  inspect:
+    - positional_patch_targets
+    - keyword_patch_targets
+    - patch_object
+    - monkeypatch_setattr
+    - direct_attribute_assignment
+  recognized_replacement_apis:
+    - "unittest.mock.patch"
+    - "unittest.mock.patch.object"
+    - "mock.patch"
+    - "mock.patch.object"
+    - "mocker.patch"
+    - "mocker.patch.object"
+    - "monkeypatch.setattr"
+  allowed_observation_apis:
+    - "mocker.spy"
+  fail_on:
+    - protected_surface_replacement
+    - unapproved_direct_assignment_to_protected_surface
+  warn_on:
+    - unresolved_dynamic_target
+    - helper_indirection
+  policy:
+    unknown_pattern: warn
+    do_not_claim_complete_detection: true
+
+protected_surfaces:
+  - id: document-provenance
+    rationale: >
+      Content-addressed SHA-256 artifact persistence, integrity checks, and
+      immutable source snapshot manifests define the provenance contract.
+    targets:
+      - "clintrai.processing.documents._persist_raw_artifact"
+      - "clintrai.processing.documents.save_source_snapshot_metadata"
+      - "clintrai.processing.documents.save_document_metadata"
+      - "clintrai.processing.documents.process_document_downloads"
+    aliases:
+      - "clintrai.processing.process_document_downloads"
+      - "clintrai.metaflow.clinical_trials_flow.process_document_downloads"
+    replacement: forbidden
+    spy: allowed
+
+  - id: harmonization-and-schema
+    rationale: >
+      Harmonization joins, coalescing strategies, and Polars output schema
+      enforcement preserve clinical trial dataset structure.
+    targets:
+      - "clintrai.processing.schema.finalize_and_enforce_schema"
+      - "clintrai.processing.preparation.prepare_csv_df"
+      - "clintrai.processing.preparation.prepare_json_df"
+      - "clintrai.processing.strategies.apply_json_priority_coalescing"
+      - "clintrai.processing.strategies.apply_csv_priority_coalescing"
+      - "clintrai.processing.strategies.apply_merge_coalescing"
+      - "clintrai.metaflow.harmonization.harmonize_data"
+    aliases:
+      - "clintrai.metaflow.harmonization.prepare_csv_df"
+      - "clintrai.metaflow.harmonization.prepare_json_df"
+      - "clintrai.metaflow.harmonization.finalize_and_enforce_schema"
+      - "clintrai.metaflow.harmonization.apply_json_priority_coalescing"
+      - "clintrai.metaflow.harmonization.apply_csv_priority_coalescing"
+      - "clintrai.metaflow.harmonization.apply_merge_coalescing"
+      - "clintrai.metaflow.clinical_trials_flow.harmonize_data"
+    replacement: forbidden
+    spy: allowed
+
+  - id: hybrid-retrieval
+    rationale: >
+      Tests claiming metadata filtering, lexical fallback, or hybrid ranking
+      correctness must execute the real retrieval implementation.
+    targets:
+      - "clintrai.analytics.retrieval.hybrid_retrieve"
+      - "clintrai.analytics.retrieval._lexical_score"
+      - "clintrai.analytics.retrieval._semantic_score"
+      - "clintrai.analytics.retrieval._cosine_similarity"
+    aliases:
+      - "clintrai.analytics.hybrid_retrieve"
+    replacement: forbidden
+    spy: allowed
+
+  - id: analytics-marts
+    rationale: >
+      DuckDB mart export and lineage/benchmark persistence must genuinely execute.
+    targets:
+      - "clintrai.analytics.marts.export_analytics_marts"
+    aliases:
+      - "clintrai.analytics.export_analytics_marts"
+      - "scripts.export_analytics_marts.export_analytics_marts"
+    replacement: forbidden
+    spy: allowed
+
+permitted_seams:
+  - id: http-transport
+    rationale: >
+      External HTTP transport factories may be replaced with deterministic
+      in-memory MockTransport clients during offline tests.
+    targets:
+      - "clintrai.processing.documents.create_httpx_client"
+      - "clintrai.api.hybrid_client.create_hybrid_client"
+    replacement: allowed
+
+  - id: environment-configuration
+    rationale: >
+      Environment variables are an external configuration boundary.
+    operations:
+      - "monkeypatch.setenv"
+      - "monkeypatch.delenv"
+    replacement: allowed
+
+  - id: ml-nlp-model-loading
+    rationale: >
+      Model/corpus loaders may be replaced when inference quality is not the
+      proposition under test.
+    targets:
+      - "clintrai.metaflow.embeddings.load_embedding_model"
+      - "clintrai.metaflow.nlp_processing.load_spacy_model"
+      - "clintrai.metaflow.nlp_processing.get_stopwords"
+    replacement: allowed
+    condition: "model inference quality is not the test target"
+
+approved_exceptions: []

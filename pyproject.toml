@@ -8,54 +8,68 @@ authors = [
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "duckdb (>=1.3.2,<2.0.0)",
-    "pydantic (>=2.11.7,<3.0.0)",
-    "httpx[http2] (>=0.28.1,<0.29.0)",
-    "pgvector (>=0.4.1,<0.5.0)",
-    "numpy (>=2.3.2,<3.0.0)",
-    "spacy (>=3.8.7,<4.0.0)",
-    "great-tables (>=0.18.0,<0.19.0)",
-    "polars (>=1.31.0,<2.0.0)",
-    "langchain (>=0.3.27,<0.4.0)",
-    "tenacity (>=9.1.2,<10.0.0)",
-    "certifi (>=2025.7.14,<2026.0.0)",
-    "curl-cffi (>=0.12.0,<0.13.0)",
-    # Core NLP & ML
-    "scikit-learn (>=1.5.0,<2.0.0)",
-    "nltk (>=3.9,<4.0.0)",
-    "transformers (>=4.40.0,<5.0.0)",
-    "torch (>=2.3.0,<3.0.0)",
-    "sentence-transformers (>=2.7.0,<3.0.0)",
-    "datasets (>=2.19.0,<3.0.0)",
-    # Distributed Computing & Orchestration
-    "dask[complete] (>=2024.5.0,<2025.0.0)",
-    # Data Lakehouse (Apache Iceberg + Parquet)
-    "pyiceberg (>=0.7.0,<1.0.0)",
-    "pyarrow (>=16.0.0,<17.0.0)",
-    # Data Version Control
-    "dvc[all] (>=3.50.0,<4.0.0)",
-    # Text Analysis
-    "textstat (>=0.7.3,<1.0.0)",
-    "lexical-diversity (>=0.1.1,<0.2.0)",
-    # PDF Processing
-    "pypdf (>=4.0.0,<5.0.0)",
-    "pdfplumber (>=0.11.0,<1.0.0)",
-    # Logging
-    "loguru (>=0.7.0,<1.0.0)",
-    "metaflow (>=2.16.8,<3.0.0)",
-    "pydantic-settings (>=2.10.1,<3.0.0)",
-    "autogenstudio (>=0.4.2.2,<0.5.0.0)"
+    "duckdb>=1.3.2,<2",
+    "pydantic>=2.11.7,<3",
+    "pydantic-settings>=2.10.1,<3",
+    "httpx[http2]>=0.28.1,<0.29",
+    "curl-cffi>=0.12.0,<0.13",
+    "polars>=1.31.0,<2",
+    "tenacity>=9.1.2,<10",
+    "loguru>=0.7.0,<1",
+    "psycopg[binary]>=3.2,<4",
+    "pgvector>=0.4.1,<0.5",
 ]
 
-[tool.poetry]
+[project.optional-dependencies]
+nlp = ["spacy>=3.8.7,<4", "nltk>=3.9,<4"]
+ml = ["torch>=2.3,<3", "sentence-transformers>=2.7,<3"]
+orchestration = ["metaflow>=2.16.8,<3", "clintrai[nlp,ml]"]
 
-[tool.poetry.group.dev.dependencies]
-pytest = "^8.4.1"
-ruff = "^0.12.5"
-mypy = "^1.17.0"
-datamodel-code-generator = "^0.32.0"
-pytest-asyncio = "^1.1.0"
-pytest-httpx = "^0.35.0"
+[dependency-groups]
+dev = [
+    "pytest==8.4.2", "pytest-asyncio==1.1.0", "pytest-httpx==0.35.0",
+    "ruff==0.12.5", "mypy==1.17.0", "pytest-cov==6.2.1",
+    "pytest-randomly==3.16.0", "hypothesis==6.135.26",
+    "deepdiff==8.6.1", "pre-commit==4.2.0",
+    "pyyaml>=6.0.2,<7", "types-pyyaml>=6.0.12,<7",
+]
+
+[tool.uv]
+required-version = "==0.8.4"
+
+[tool.hatch.build.targets.wheel]
+packages = ["clintrai"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["clintrai", "scripts", "tests"]
+plugins = ["pydantic.mypy"]
+
+# Narrow third-party typing overrides for optional extras (when running mypy in
+# core-only mode) and libraries lacking complete static stubs or using dynamic
+# plugin exports (Metaflow decorators). First-party code stays strict.
+[[tool.mypy.overrides]]
+module = [
+    "nltk",
+    "nltk.*",
+    "sentence_transformers",
+    "spacy",
+    "spacy.*",
+    "torch",
+]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["metaflow"]
+follow_imports = "skip"
+ignore_missing_imports = true
+
+# Metaflow injects @step/@retry/@resources/@catch/@environment dynamically without stubs.
+# Keep all other strict checks active in clinical_trials_flow.
+[[tool.mypy.overrides]]
+module = ["clintrai.metaflow.clinical_trials_flow"]
+disallow_untyped_decorators = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -75,11 +89,11 @@ markers = [
     "integration: marks tests as integration tests",
     "unit: marks tests as unit tests",
 ]
-norecursedirs = [".git", ".tox", "dist", "build", "*.egg"]
+norecursedirs = [".git", ".tox", ".hypothesis", "dist", "build", "*.egg"]
 
 [build-system]
-requires = ["poetry-core>=2.0.0,<3.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
 
 # -----------------
 # Linter Settings
@@ -133,3 +147,19 @@ max-complexity = 10
 # -----------------
 [tool.ruff.format]
 quote-style = "double"
+
+[tool.coverage.run]
+branch = true
+source = ["clintrai"]
+
+[tool.coverage.report]
+fail_under = 75
+show_missing = true
+
+# These are established public ClinicalTrials.gov field names. Renaming Python
+# attributes would break callers; this exception covers naming only, not checks.
+[tool.ruff.lint.per-file-ignores]
+"clintrai/models/api_models.py" = ["N815"]
+
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = ["pydantic.BaseModel", "pydantic.RootModel"]

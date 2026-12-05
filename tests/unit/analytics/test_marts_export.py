@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import polars as pl
 
 from clintrai.analytics.marts import export_analytics_marts
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _write_canonical_sources(canonical_dir: Path) -> None:
@@ -54,7 +57,9 @@ def _write_canonical_sources(canonical_dir: Path) -> None:
     ).write_parquet(canonical_dir / "publication.parquet")
 
 
-def test_export_analytics_marts_writes_partitioned_parquet_and_lineage_map(tmp_path):
+def test_export_analytics_marts_writes_partitioned_parquet_and_lineage_map(
+    tmp_path: Path,
+) -> None:
     """Export should create required fact marts partitioned by snapshot with lineage map."""
     canonical_dir = tmp_path / "canonical"
     output_dir = tmp_path / "analytics_marts"
@@ -98,7 +103,7 @@ def test_export_analytics_marts_writes_partitioned_parquet_and_lineage_map(tmp_p
     assert lineage_map["publication_fact"]["source_table"] == "publication"
 
 
-def test_export_analytics_marts_writes_benchmark_summary(tmp_path):
+def test_export_analytics_marts_writes_benchmark_summary(tmp_path: Path) -> None:
     """Export should persist benchmark metrics for each mart."""
     canonical_dir = tmp_path / "canonical"
     output_dir = tmp_path / "analytics_marts"

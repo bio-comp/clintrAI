@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+from typing import NoReturn
 
 import httpx
 import polars as pl
@@ -14,7 +15,9 @@ from clintrai.processing import documents as documents_module
 
 
 @pytest.mark.asyncio
-async def test_process_document_downloads_writes_snapshot_and_provenance(tmp_path, monkeypatch):
+async def test_process_document_downloads_writes_snapshot_and_provenance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Downloaded records should carry snapshot + hash provenance, and snapshot metadata should be persisted."""
     content = b"%PDF-1.7 sample protocol content"
 
@@ -28,7 +31,9 @@ async def test_process_document_downloads_writes_snapshot_and_provenance(tmp_pat
     )
 
     def _mock_client_factory() -> httpx.AsyncClient:
-        transport = httpx.MockTransport(lambda request: httpx.Response(200, content=content))
+        transport = httpx.MockTransport(
+            lambda _request: httpx.Response(200, content=content)
+        )
         return httpx.AsyncClient(transport=transport)
 
     monkeypatch.setattr(documents_module, "create_httpx_client", _mock_client_factory)
@@ -71,7 +76,9 @@ async def test_process_document_downloads_writes_snapshot_and_provenance(tmp_pat
     assert snapshot_df[0, "downloaded_count"] == 1
 
 
-def test_persist_raw_artifact_is_content_addressed_and_idempotent(tmp_path):
+def test_persist_raw_artifact_is_content_addressed_and_idempotent(
+    tmp_path: Path,
+) -> None:
     """Persisting the same bytes twice should reuse one immutable artifact path."""
     raw_artifacts_dir = tmp_path / "raw_artifacts"
 
@@ -94,7 +101,7 @@ def test_persist_raw_artifact_is_content_addressed_and_idempotent(tmp_path):
     assert len(artifact_files) == 1
 
 
-def test_persist_raw_artifact_rejects_corrupt_existing_content(tmp_path):
+def test_persist_raw_artifact_rejects_corrupt_existing_content(tmp_path: Path) -> None:
     """An existing artifact must match the hash encoded in its path."""
     raw_artifacts_dir = tmp_path / "raw_artifacts"
     content = b"expected-content"
@@ -112,7 +119,9 @@ def test_persist_raw_artifact_rejects_corrupt_existing_content(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_process_document_downloads_no_docs_writes_snapshot(tmp_path):
+async def test_process_document_downloads_no_docs_writes_snapshot(
+    tmp_path: Path,
+) -> None:
     """No-document runs should still persist source snapshot metadata."""
     output_dir = tmp_path / "missing_output_dir"
     harmonized_df = pl.DataFrame(
@@ -131,7 +140,9 @@ async def test_process_document_downloads_no_docs_writes_snapshot(tmp_path):
     assert records == []
     assert stats["total_documents"] == 0
 
-    snapshot_path = output_dir / "snapshots" / "snapshot-empty" / "source_snapshot.parquet"
+    snapshot_path = (
+        output_dir / "snapshots" / "snapshot-empty" / "source_snapshot.parquet"
+    )
     assert snapshot_path.exists()
 
     snapshot_df = pl.read_parquet(snapshot_path)
@@ -142,7 +153,9 @@ async def test_process_document_downloads_no_docs_writes_snapshot(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_unchanged_documents_are_refetched_and_reuse_artifact(tmp_path, monkeypatch):
+async def test_unchanged_documents_are_refetched_and_reuse_artifact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Unchanged documents should be revalidated and reuse their content-addressed artifact."""
     content = b"%PDF-1.7 stable content"
     output_dir = tmp_path / "output"
@@ -191,15 +204,23 @@ async def test_unchanged_documents_are_refetched_and_reuse_artifact(tmp_path, mo
     assert unchanged_record["source_fetched_at"] is not None
     assert unchanged_record["raw_artifact_path"] is not None
     assert Path(unchanged_record["raw_artifact_path"]).exists()
-    assert unchanged_record["raw_artifact_path"] == first_records[0]["raw_artifact_path"]
+    assert (
+        unchanged_record["raw_artifact_path"] == first_records[0]["raw_artifact_path"]
+    )
     assert unchanged_record["local_path"] != first_records[0]["local_path"]
 
-    assert (output_dir / "snapshots" / "snapshot-first" / "document_metadata.parquet").exists()
-    assert (output_dir / "snapshots" / "snapshot-second" / "document_metadata.parquet").exists()
+    assert (
+        output_dir / "snapshots" / "snapshot-first" / "document_metadata.parquet"
+    ).exists()
+    assert (
+        output_dir / "snapshots" / "snapshot-second" / "document_metadata.parquet"
+    ).exists()
 
 
 @pytest.mark.asyncio
-async def test_changed_document_at_same_url_creates_new_artifact(tmp_path, monkeypatch):
+async def test_changed_document_at_same_url_creates_new_artifact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Changed bytes at a stable URL should create a new immutable artifact."""
     contents = iter([b"%PDF-1.7 version one", b"%PDF-1.7 version two"])
     output_dir = tmp_path / "output"
@@ -236,7 +257,9 @@ async def test_changed_document_at_same_url_creates_new_artifact(tmp_path, monke
 
     assert first_record["status"] == "downloaded"
     assert second_record["status"] == "downloaded"
-    assert first_record["source_content_sha256"] != second_record["source_content_sha256"]
+    assert (
+        first_record["source_content_sha256"] != second_record["source_content_sha256"]
+    )
     assert first_record["raw_artifact_path"] != second_record["raw_artifact_path"]
     assert Path(first_record["raw_artifact_path"]).exists()
     assert Path(second_record["raw_artifact_path"]).exists()
@@ -246,7 +269,9 @@ async def test_changed_document_at_same_url_creates_new_artifact(tmp_path, monke
 
 
 @pytest.mark.asyncio
-async def test_same_filename_from_different_urls_has_distinct_local_identity(tmp_path, monkeypatch):
+async def test_same_filename_from_different_urls_has_distinct_local_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Different source URLs must not collide when their filenames match."""
     harmonized_df = pl.DataFrame(
         {
@@ -281,7 +306,7 @@ async def test_same_filename_from_different_urls_has_distinct_local_identity(tmp
 
 
 @pytest.mark.asyncio
-async def test_snapshot_identifier_cannot_be_reused(tmp_path):
+async def test_snapshot_identifier_cannot_be_reused(tmp_path: Path) -> None:
     """Snapshot directories should be append-only and reject duplicate identifiers."""
     harmonized_df = pl.DataFrame(
         {
@@ -305,7 +330,9 @@ async def test_snapshot_identifier_cannot_be_reused(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_failed_run_persists_failure_manifest(tmp_path, monkeypatch):
+async def test_failed_run_persists_failure_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A reserved snapshot should record an unexpected processing failure."""
     harmonized_df = pl.DataFrame(
         {
@@ -314,7 +341,7 @@ async def test_failed_run_persists_failure_manifest(tmp_path, monkeypatch):
         }
     )
 
-    def _raise_extraction_error(*_args, **_kwargs):
+    def _raise_extraction_error(*_args: object, **_kwargs: object) -> NoReturn:
         raise RuntimeError("extraction failed")
 
     monkeypatch.setattr(
@@ -338,7 +365,9 @@ async def test_failed_run_persists_failure_manifest(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_oversized_response_preserves_fetch_provenance(tmp_path, monkeypatch):
+async def test_oversized_response_preserves_fetch_provenance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Fetched bytes should remain auditable even when materialization is rejected."""
     content = b"oversized"
     harmonized_df = pl.DataFrame(
@@ -374,7 +403,7 @@ async def test_oversized_response_preserves_fetch_provenance(tmp_path, monkeypat
 
 
 @pytest.mark.asyncio
-async def test_empty_snapshot_identifier_is_rejected(tmp_path):
+async def test_empty_snapshot_identifier_is_rejected(tmp_path: Path) -> None:
     """An explicitly empty snapshot identifier should not be silently replaced."""
     harmonized_df = pl.DataFrame(
         {

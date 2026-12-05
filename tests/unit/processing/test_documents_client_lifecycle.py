@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import httpx
 import polars as pl
 import pytest
@@ -9,9 +11,14 @@ import pytest
 from clintrai.models.types import HarmonizedFieldName
 from clintrai.processing import documents as documents_module
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
 
 @pytest.mark.asyncio
-async def test_download_documents_uses_single_shared_client_per_run(tmp_path):
+async def test_download_documents_uses_single_shared_client_per_run(
+    tmp_path: Path,
+) -> None:
     """Downloader should create one client per run and reuse it across documents."""
     harmonized_df = pl.DataFrame(
         {
@@ -24,7 +31,9 @@ async def test_download_documents_uses_single_shared_client_per_run(tmp_path):
             ],
         }
     )
-    documents = documents_module.extract_document_info(harmonized_df, snapshot_id="snapshot-client")
+    documents = documents_module.extract_document_info(
+        harmonized_df, snapshot_id="snapshot-client"
+    )
 
     factory_calls = 0
 

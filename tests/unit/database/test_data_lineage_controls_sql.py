@@ -12,12 +12,12 @@ def _load_sql() -> str:
     return MIGRATION_PATH.read_text(encoding="utf-8").lower()
 
 
-def test_lineage_migration_exists():
+def test_lineage_migration_exists() -> None:
     """Lineage/reprocessing migration should exist."""
     assert MIGRATION_PATH.exists()
 
 
-def test_lineage_migration_defines_bronze_silver_gold_layers():
+def test_lineage_migration_defines_bronze_silver_gold_layers() -> None:
     """Migration should define explicit bronze/silver/gold layer typing."""
     sql = _load_sql()
 
@@ -27,17 +27,20 @@ def test_lineage_migration_defines_bronze_silver_gold_layers():
     assert "'gold'" in sql
 
 
-def test_lineage_migration_adds_reproducible_dataset_versions():
+def test_lineage_migration_adds_reproducible_dataset_versions() -> None:
     """Migration should include deterministic version identifier generation."""
     sql = _load_sql()
 
     assert "create table if not exists dataset_version" in sql
     assert "version_id text generated always as" in sql
     assert "md5(" in sql
-    assert "unique (layer, dataset_key, source_snapshot_id, input_fingerprint, transform_version)" in sql
+    assert (
+        "unique (layer, dataset_key, source_snapshot_id, input_fingerprint, transform_version)"
+        in sql
+    )
 
 
-def test_lineage_migration_adds_idempotent_reprocessing_requests():
+def test_lineage_migration_adds_idempotent_reprocessing_requests() -> None:
     """Migration should enforce idempotency for replay/backfill requests."""
     sql = _load_sql()
 
@@ -47,7 +50,7 @@ def test_lineage_migration_adds_idempotent_reprocessing_requests():
     assert "check (request_type in ('backfill', 'replay'))" in sql
 
 
-def test_lineage_migration_blocks_invalid_promotions_with_quality_gate():
+def test_lineage_migration_blocks_invalid_promotions_with_quality_gate() -> None:
     """Promotion to higher layers should be blocked unless quality checks passed."""
     sql = _load_sql()
 

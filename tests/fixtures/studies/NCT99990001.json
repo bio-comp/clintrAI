@@ -1,0 +1,13 @@
+{
+  "protocolSection": {
+    "identificationModule": {
+      "nctId": "NCT99990001",
+      "officialTitle": "Official EGFR Biomarker Trial",
+      "briefTitle": "Brief EGFR Trial"
+    },
+    "statusModule": {
+      "overallStatus": "RECRUITING"
+    }
+  },
+  "hasResults": false
+}

@@ -12,12 +12,12 @@ def _load_sql() -> str:
     return MIGRATION_PATH.read_text(encoding="utf-8").lower()
 
 
-def test_eligibility_migration_exists():
+def test_eligibility_migration_exists() -> None:
     """Eligibility dual-representation migration should exist."""
     assert MIGRATION_PATH.exists()
 
 
-def test_eligibility_clause_table_contains_dual_representation_fields():
+def test_eligibility_clause_table_contains_dual_representation_fields() -> None:
     """Eligibility clause table should retain raw text plus normalized structure and optional AST."""
     sql = _load_sql()
     assert "create table if not exists eligibility_clause" in sql
@@ -44,7 +44,7 @@ def test_eligibility_clause_table_contains_dual_representation_fields():
         assert column in table_sql
 
 
-def test_eligibility_clause_table_enforces_traceability_constraints():
+def test_eligibility_clause_table_enforces_traceability_constraints() -> None:
     """Eligibility clause rows should preserve offset validity and chunk-level provenance linkage."""
     sql = _load_sql()
     table_start = sql.index("create table if not exists eligibility_clause")
@@ -57,7 +57,7 @@ def test_eligibility_clause_table_enforces_traceability_constraints():
     assert "check (char_end >= char_start)" in table_sql
 
 
-def test_eligibility_tree_table_exists_for_optional_ast_views():
+def test_eligibility_tree_table_exists_for_optional_ast_views() -> None:
     """Migration should include tree table for optional logical-tree representations."""
     sql = _load_sql()
 
@@ -66,7 +66,7 @@ def test_eligibility_tree_table_exists_for_optional_ast_views():
     assert "root_clause_id" in sql
 
 
-def test_concept_link_table_captures_required_concept_types():
+def test_concept_link_table_captures_required_concept_types() -> None:
     """Concept link table should support disease/biomarker/lab/treatment mappings."""
     sql = _load_sql()
 
@@ -75,7 +75,7 @@ def test_concept_link_table_captures_required_concept_types():
     assert "check (concept_type in ('disease', 'biomarker', 'lab', 'treatment'))" in sql
 
 
-def test_eligibility_migration_adds_indexes_for_queryability():
+def test_eligibility_migration_adds_indexes_for_queryability() -> None:
     """Migration should include indexes for JSON lookups, concept links, and text-offset traceability."""
     sql = _load_sql()
 

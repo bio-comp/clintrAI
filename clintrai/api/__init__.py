@@ -1,32 +1,33 @@
 """API client module for interacting with clinicaltrials.gov"""
 
-from clintrai.api.hybrid_client import HybridHTTPClient, create_hybrid_client
-from clintrai.api.protocols import HTTPClientProtocol
-from clintrai.api import studies, stats
+from clintrai.api import stats, studies
 from clintrai.api.exceptions import (
     ClinicalTrialsAPIError,
-    RateLimitError,
+    NetworkError,
     NotFoundError,
-    ValidationError,
+    RateLimitError,
     ServerError,
     TimeoutError,
-    NetworkError,
+    ValidationError,
 )
+from clintrai.api.hybrid_client import HybridHTTPClient, create_hybrid_client
+from clintrai.api.protocols import HTTPClientProtocol, HTTPResponseProtocol
 
 __all__ = [
-    # Client
-    "HybridHTTPClient",
-    "create_hybrid_client",
-    "HTTPClientProtocol",
-    # Modules
-    "studies",
-    "stats",
     # Exceptions
     "ClinicalTrialsAPIError",
-    "RateLimitError",
+    "HTTPClientProtocol",
+    "HTTPResponseProtocol",
+    # Client
+    "HybridHTTPClient",
+    "NetworkError",
     "NotFoundError",
-    "ValidationError",
+    "RateLimitError",
     "ServerError",
     "TimeoutError",
-    "NetworkError",
+    "ValidationError",
+    "create_hybrid_client",
+    "stats",
+    # Modules
+    "studies",
 ]

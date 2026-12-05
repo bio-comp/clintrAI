@@ -4,57 +4,44 @@ from __future__ import annotations
 
 from functools import reduce
 from typing import Any
-import operator
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 
-from clintrai.models.types import StudyStatus, StudyType, StudyPhase, Sex
+from clintrai.models.types import Sex, StudyPhase, StudyStatus, StudyType
 
 
 class DateStruct(BaseModel):
     """Date structure used in JSON data."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     date: str | None = None
     type: str | None = None
 
 
 class OrganizationInfo(BaseModel):
     """Organization information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     full_name: str | None = None
     class_: str | None = Field(None, alias="class")  # 'class' is a Python keyword
 
 
 class OrgStudyIdInfo(BaseModel):
     """Organization study ID information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     id: str | None = None
 
 
 class SecondaryIdInfo(BaseModel):
     """Secondary ID information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     id: str | None = None
     type: str | None = None
     link: str | None = None
@@ -62,12 +49,9 @@ class SecondaryIdInfo(BaseModel):
 
 class IdentificationModule(BaseModel):
     """Protocol section identification module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     nct_id: str
     org_study_id_info: OrgStudyIdInfo | None = None
     secondary_id_infos: list[SecondaryIdInfo] = Field(default_factory=list)
@@ -79,12 +63,9 @@ class IdentificationModule(BaseModel):
 
 class StatusModule(BaseModel):
     """Protocol section status module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     status_verified_date: str | None = None
     overall_status: StudyStatus | None = None
     expanded_access_info: dict[str, Any] | None = None
@@ -100,60 +81,45 @@ class StatusModule(BaseModel):
 
 class SponsorInfo(BaseModel):
     """Sponsor information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     name: str
     class_: str | None = Field(None, alias="class")  # 'class' is a Python keyword
 
 
 class SponsorCollaboratorsModule(BaseModel):
     """Protocol section sponsor/collaborators module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     lead_sponsor: SponsorInfo | None = None
     collaborators: list[SponsorInfo] = Field(default_factory=list)
 
 
 class DescriptionModule(BaseModel):
     """Protocol section description module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     brief_summary: str | None = None
     detailed_description: str | None = None
 
 
 class ConditionsModule(BaseModel):
     """Protocol section conditions module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     conditions: list[str] = Field(default_factory=list)
     keywords: list[str] = Field(default_factory=list)
 
 
 class DesignInfo(BaseModel):
     """Design information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     allocation: str | None = None
     intervention_model: str | None = None
     primary_purpose: str | None = None
@@ -164,12 +130,9 @@ class DesignInfo(BaseModel):
 
 class EnrollmentInfo(BaseModel):
     """Enrollment information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     count: int | None = None
     type: str | None = None
 
@@ -195,24 +158,21 @@ PHASE_MAPPING = {
 
 class DesignModule(BaseModel):
     """Protocol section design module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     study_type: StudyType | None = None
     phases: list[StudyPhase] = Field(default_factory=list)
     design_info: DesignInfo | None = None
     enrollment_info: EnrollmentInfo | None = None
-    
-    @field_validator('phases', mode='before')
+
+    @field_validator("phases", mode="before")
     @classmethod
     def validate_phases(cls, v: Any) -> list[StudyPhase]:
         """Convert phases to a list of StudyPhase enums."""
         if not isinstance(v, list):
             return []
-        
+
         return [
             PHASE_MAPPING.get(str(phase).upper().replace(" ", "_"), StudyPhase.NA)
             for phase in v
@@ -221,12 +181,9 @@ class DesignModule(BaseModel):
 
 class Intervention(BaseModel):
     """Intervention information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     type: str | None = None
     name: str | None = None
     description: str | None = None
@@ -236,23 +193,17 @@ class Intervention(BaseModel):
 
 class ArmsInterventionsModule(BaseModel):
     """Protocol section arms/interventions module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     interventions: list[Intervention] = Field(default_factory=list)
 
 
 class EligibilityModule(BaseModel):
     """Protocol section eligibility module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     eligibility_criteria: str | None = None
     healthy_volunteers: bool | None = None
     sex: Sex | None = None
@@ -263,24 +214,18 @@ class EligibilityModule(BaseModel):
 
 class GeoPoint(BaseModel):
     """Geographic coordinates."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     lat: float | None = None
     lon: float | None = None
 
 
 class LocationInfo(BaseModel):
     """Location information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     facility: str | None = None
     city: str | None = None
     state: str | None = None
@@ -291,23 +236,17 @@ class LocationInfo(BaseModel):
 
 class ContactsLocationsModule(BaseModel):
     """Protocol section contacts/locations module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     locations: list[LocationInfo] = Field(default_factory=list)
 
 
 class Reference(BaseModel):
     """Reference information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     pmid: str | None = None
     type: str | None = None
     citation: str | None = None
@@ -315,23 +254,17 @@ class Reference(BaseModel):
 
 class ReferencesModule(BaseModel):
     """Protocol section references module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     references: list[Reference] = Field(default_factory=list)
 
 
 class ProtocolSection(BaseModel):
     """Main protocol section containing all protocol modules."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     identification_module: IdentificationModule | None = None
     status_module: StatusModule | None = None
     sponsor_collaborators_module: SponsorCollaboratorsModule | None = None
@@ -346,24 +279,18 @@ class ProtocolSection(BaseModel):
 
 class MeshTerm(BaseModel):
     """MeSH term information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     id: str | None = None
     term: str | None = None
 
 
 class ConditionBrowseModule(BaseModel):
     """Derived section condition browse module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     meshes: list[MeshTerm] = Field(default_factory=list)
     ancestors: list[MeshTerm] = Field(default_factory=list)
     browse_leaves: list[dict[str, Any]] = Field(default_factory=list)
@@ -372,12 +299,9 @@ class ConditionBrowseModule(BaseModel):
 
 class InterventionBrowseModule(BaseModel):
     """Derived section intervention browse module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     meshes: list[MeshTerm] = Field(default_factory=list)
     ancestors: list[MeshTerm] = Field(default_factory=list)
     browse_leaves: list[dict[str, Any]] = Field(default_factory=list)
@@ -386,23 +310,17 @@ class InterventionBrowseModule(BaseModel):
 
 class MiscInfoModule(BaseModel):
     """Miscellaneous information module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     version_holder: str | None = None
 
 
 class DerivedSection(BaseModel):
     """Derived section containing computed/derived information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     misc_info_module: MiscInfoModule | None = None
     condition_browse_module: ConditionBrowseModule | None = None
     intervention_browse_module: InterventionBrowseModule | None = None
@@ -410,12 +328,9 @@ class DerivedSection(BaseModel):
 
 class LargeDocument(BaseModel):
     """Large document information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     filename: str | None = None
     size: int | None = None
     version: str | None = None
@@ -423,161 +338,204 @@ class LargeDocument(BaseModel):
 
 class LargeDocumentModule(BaseModel):
     """Large document module."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     large_docs: list[LargeDocument] = Field(default_factory=list)
 
 
 class DocumentSection(BaseModel):
     """Document section containing document information."""
-    
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
-    
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     large_document_module: LargeDocumentModule | None = None
 
 
 class ClinicalTrialJSONRecord(BaseModel):
     """Root model for ClinicalTrials.gov JSON data structure."""
-    
+
     model_config = ConfigDict(
         alias_generator=to_camel,
         populate_by_name=True,
         str_strip_whitespace=True,
-        validate_assignment=True
+        validate_assignment=True,
     )
-    
+
     protocol_section: ProtocolSection | None = None
     derived_section: DerivedSection | None = None
     document_section: DocumentSection | None = None
     has_results: bool = False
-    
+
     def _safe_get(self, path: str, default: Any = None) -> Any:
         """Safely retrieve a nested attribute using dot notation."""
         try:
-            return reduce(getattr, path.split('.'), self)
+            return reduce(getattr, path.split("."), self)
         except AttributeError:
             return default
-    
+
     # Pythonic properties using safe nested access helper
-    
+
     @property
     def nct_id(self) -> str | None:
         """The NCT ID from the identification module."""
-        return self._safe_get("protocol_section.identification_module.nct_id")
-    
+        if self.protocol_section and self.protocol_section.identification_module:
+            return self.protocol_section.identification_module.nct_id
+        return None
+
     @property
     def official_title(self) -> str | None:
         """The official title."""
-        return self._safe_get("protocol_section.identification_module.official_title")
-    
+        if self.protocol_section and self.protocol_section.identification_module:
+            return self.protocol_section.identification_module.official_title
+        return None
+
     @property
     def brief_title(self) -> str | None:
         """The brief title."""
-        return self._safe_get("protocol_section.identification_module.brief_title")
-    
+        if self.protocol_section and self.protocol_section.identification_module:
+            return self.protocol_section.identification_module.brief_title
+        return None
+
     @property
     def overall_status(self) -> StudyStatus | None:
         """The overall status."""
-        return self._safe_get("protocol_section.status_module.overall_status")
-    
+        if self.protocol_section and self.protocol_section.status_module:
+            return self.protocol_section.status_module.overall_status
+        return None
+
     @property
     def study_type(self) -> StudyType | None:
         """The study type."""
-        return self._safe_get("protocol_section.design_module.study_type")
-    
+        if self.protocol_section and self.protocol_section.design_module:
+            return self.protocol_section.design_module.study_type
+        return None
+
     @property
     def conditions(self) -> list[str]:
         """The conditions list."""
-        return self._safe_get("protocol_section.conditions_module.conditions", [])
-    
+        if self.protocol_section and self.protocol_section.conditions_module:
+            return list(self.protocol_section.conditions_module.conditions)
+        return []
+
     @property
     def interventions(self) -> list[str]:
         """Intervention names."""
-        interventions_list = self._safe_get("protocol_section.arms_interventions_module.interventions", [])
-        return [
-            intervention.name
-            for intervention in interventions_list
-            if intervention.name
-        ]
-    
+        if self.protocol_section and self.protocol_section.arms_interventions_module:
+            return [
+                intervention.name
+                for intervention in self.protocol_section.arms_interventions_module.interventions
+                if intervention.name
+            ]
+        return []
+
     @property
     def mesh_terms(self) -> list[str]:
         """Condition MeSH terms."""
-        meshes_list = self._safe_get("derived_section.condition_browse_module.meshes", [])
-        return [
-            mesh.term
-            for mesh in meshes_list
-            if mesh.term
-        ]
-    
+        if self.derived_section and self.derived_section.condition_browse_module:
+            return [
+                mesh.term
+                for mesh in self.derived_section.condition_browse_module.meshes
+                if mesh.term
+            ]
+        return []
+
     @property
     def document_files(self) -> list[str]:
         """Document filenames."""
-        docs_list = self._safe_get("document_section.large_document_module.large_docs", [])
-        return [
-            doc.filename
-            for doc in docs_list
-            if doc.filename
-        ]
-    
+        if self.document_section and self.document_section.large_document_module:
+            return [
+                doc.filename
+                for doc in self.document_section.large_document_module.large_docs
+                if doc.filename
+            ]
+        return []
+
     @property
     def sex(self) -> Sex | None:
         """Sex eligibility."""
-        return self._safe_get("protocol_section.eligibility_module.sex")
-    
+        if self.protocol_section and self.protocol_section.eligibility_module:
+            return self.protocol_section.eligibility_module.sex
+        return None
+
     @property
     def minimum_age(self) -> str | None:
         """Minimum age."""
-        return self._safe_get("protocol_section.eligibility_module.minimum_age")
-    
+        if self.protocol_section and self.protocol_section.eligibility_module:
+            return self.protocol_section.eligibility_module.minimum_age
+        return None
+
     @property
     def maximum_age(self) -> str | None:
         """Maximum age."""
-        return self._safe_get("protocol_section.eligibility_module.maximum_age")
-    
+        if self.protocol_section and self.protocol_section.eligibility_module:
+            return self.protocol_section.eligibility_module.maximum_age
+        return None
+
     @property
     def healthy_volunteers(self) -> bool | None:
         """Healthy volunteers status."""
-        return self._safe_get("protocol_section.eligibility_module.healthy_volunteers")
-    
+        if self.protocol_section and self.protocol_section.eligibility_module:
+            return self.protocol_section.eligibility_module.healthy_volunteers
+        return None
+
     @property
     def enrollment(self) -> int | None:
         """Enrollment count."""
-        return self._safe_get("protocol_section.design_module.enrollment_info.count")
-    
+        if (
+            self.protocol_section
+            and self.protocol_section.design_module
+            and self.protocol_section.design_module.enrollment_info
+        ):
+            return self.protocol_section.design_module.enrollment_info.count
+        return None
+
     @property
     def start_date(self) -> str | None:
         """Start date."""
-        return self._safe_get("protocol_section.status_module.start_date_struct.date")
-    
+        if (
+            self.protocol_section
+            and self.protocol_section.status_module
+            and self.protocol_section.status_module.start_date_struct
+        ):
+            return self.protocol_section.status_module.start_date_struct.date
+        return None
+
     @property
     def completion_date(self) -> str | None:
         """Completion date."""
-        return self._safe_get("protocol_section.status_module.completion_date_struct.date")
-    
+        if (
+            self.protocol_section
+            and self.protocol_section.status_module
+            and self.protocol_section.status_module.completion_date_struct
+        ):
+            return self.protocol_section.status_module.completion_date_struct.date
+        return None
+
     @property
     def brief_summary(self) -> str | None:
         """Brief summary."""
-        return self._safe_get("protocol_section.description_module.brief_summary")
-    
+        if self.protocol_section and self.protocol_section.description_module:
+            return self.protocol_section.description_module.brief_summary
+        return None
+
     @property
     def detailed_description(self) -> str | None:
         """Detailed description."""
-        return self._safe_get("protocol_section.description_module.detailed_description")
-    
+        if self.protocol_section and self.protocol_section.description_module:
+            return self.protocol_section.description_module.detailed_description
+        return None
+
     @property
     def phases(self) -> list[StudyPhase]:
         """Study phases."""
-        return self._safe_get("protocol_section.design_module.phases", [])
-    
+        if self.protocol_section and self.protocol_section.design_module:
+            return list(self.protocol_section.design_module.phases)
+        return []
+
     @property
     def acronym(self) -> str | None:
         """Study acronym."""
-        return self._safe_get("protocol_section.identification_module.acronym")
+        if self.protocol_section and self.protocol_section.identification_module:
+            return self.protocol_section.identification_module.acronym
+        return None

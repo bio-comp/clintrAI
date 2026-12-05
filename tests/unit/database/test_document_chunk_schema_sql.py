@@ -12,12 +12,12 @@ def _load_sql() -> str:
     return MIGRATION_PATH.read_text(encoding="utf-8").lower()
 
 
-def test_document_chunk_migration_exists():
+def test_document_chunk_migration_exists() -> None:
     """Document chunk pipeline migration should exist."""
     assert MIGRATION_PATH.exists()
 
 
-def test_document_chunk_table_includes_required_columns():
+def test_document_chunk_table_includes_required_columns() -> None:
     """Document chunk table should include text, offsets, section path, metadata, and provenance fields."""
     sql = _load_sql()
     assert "create table if not exists document_chunk" in sql
@@ -46,7 +46,7 @@ def test_document_chunk_table_includes_required_columns():
         assert column in table_sql
 
 
-def test_document_chunk_table_links_to_trial_and_enforces_offsets():
+def test_document_chunk_table_links_to_trial_and_enforces_offsets() -> None:
     """Migration should enforce trial linkage and basic offset validity constraints."""
     sql = _load_sql()
     table_start = sql.index("create table if not exists document_chunk")
@@ -58,7 +58,7 @@ def test_document_chunk_table_links_to_trial_and_enforces_offsets():
     assert "check (char_end >= char_start)" in table_sql
 
 
-def test_document_chunk_migration_creates_fts_and_vector_indexes():
+def test_document_chunk_migration_creates_fts_and_vector_indexes() -> None:
     """Migration should add full-text and vector similarity indexes."""
     sql = _load_sql()
 
@@ -69,7 +69,7 @@ def test_document_chunk_migration_creates_fts_and_vector_indexes():
     assert "using hnsw (embedding vector_cosine_ops)" in sql
 
 
-def test_document_chunk_migration_adds_provenance_lookup_indexes():
+def test_document_chunk_migration_adds_provenance_lookup_indexes() -> None:
     """Migration should support chunk-to-source provenance lookup queries."""
     sql = _load_sql()
 
