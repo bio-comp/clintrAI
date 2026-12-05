@@ -97,9 +97,9 @@ def apply_json_priority_coalescing(df: pl.DataFrame) -> pl.DataFrame:
         [
             _coalesce_non_blank(
                 (
+                    HarmonizedFieldName.TITLE.value,
                     JSONSourceField.JSON_OFFICIAL_TITLE.value,
                     JSONSourceField.JSON_BRIEF_TITLE.value,
-                    HarmonizedFieldName.TITLE.value,
                 ),
                 HarmonizedFieldName.TITLE.value,
             ),
@@ -269,12 +269,12 @@ def apply_merge_coalescing(df: pl.DataFrame) -> pl.DataFrame:
     """
     return df.with_columns(
         [
-            # Populate canonical title while preserving source-specific title columns
+            # Preserve nonblank CSV title while falling back to JSON titles when missing/blank
             _coalesce_non_blank(
                 (
+                    HarmonizedFieldName.TITLE.value,
                     JSONSourceField.JSON_OFFICIAL_TITLE.value,
                     JSONSourceField.JSON_BRIEF_TITLE.value,
-                    HarmonizedFieldName.TITLE.value,
                 ),
                 HarmonizedFieldName.TITLE.value,
             ),
